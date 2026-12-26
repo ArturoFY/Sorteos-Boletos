@@ -1,20 +1,26 @@
 import React from 'react';
-import { 
-  Menu, 
-  FolderOpen, 
-  Users, 
-  Gift, 
-  Play, 
-  History, 
-  Settings, 
-  Maximize, 
-  Minimize, 
-  ChevronRight,
-  Lock,
+import {
+  Menu,
+  Maximize,
+  Minimize,
   Tv,
-  Ticket
+  Settings,
+  Lock,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { Customization, RaffleSession } from '../types';
+
+const TAB_TITLES: Record<string, string> = {
+  sessions: 'Mis Sorteos',
+  tickets: 'Emisión de Boletos',
+  participants: 'Participantes',
+  prizes: 'Premios y Stock',
+  raffle: 'Sorteo en Vivo',
+  history: 'Historial y Actas',
+  'admin-saas': 'SaaS y Equipo',
+  settings: 'Configuración',
+};
 
 interface TopHeaderProps {
   currentTab: string;
@@ -41,10 +47,6 @@ export default function TopHeader({
   onToggleSidebar,
   isSidebarCollapsed,
   activeSession,
-  ticketsCount,
-  participantsCount,
-  prizesCount,
-  winnersCount,
   customization,
   onOpenShareScreen,
   viewerCount = 0,
@@ -63,137 +65,79 @@ export default function TopHeader({
 
   const toggleFullScreen = () => {
     if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch((err) => {
-        console.warn(`Fullscreen error: ${err.message}`);
-      });
-    } else {
-      if (document.exitFullscreen) {
-        document.exitFullscreen();
-      }
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else if (document.exitFullscreen) {
+      document.exitFullscreen();
     }
   };
 
-  const allSteps = [
-    {
-      id: 'sessions',
-      name: 'Sorteos',
-      isReady: Boolean(activeSession),
-      icon: FolderOpen,
-    },
-    {
-      id: 'tickets',
-      name: 'Boletos',
-      isReady: ticketsCount > 0,
-      icon: Ticket,
-    },
-    {
-      id: 'participants',
-      name: 'Participantes',
-      isReady: participantsCount > 0,
-      icon: Users,
-    },
-    {
-      id: 'prizes',
-      name: 'Premios',
-      isReady: prizesCount > 0,
-      icon: Gift,
-    },
-    {
-      id: 'raffle',
-      name: 'Sorteo en Vivo',
-      isReady: participantsCount > 0 && prizesCount > 0,
-      icon: Play,
-    },
-    {
-      id: 'history',
-      name: 'Historial',
-      isReady: winnersCount > 0,
-      icon: History,
-    },
-  ];
-
-  const steps = userRole === 'operator' ? allSteps.filter((s) => s.id === 'tickets') : allSteps;
+  const currentTitle = TAB_TITLES[currentTab] || 'Panel';
 
   return (
-    <header className="h-16 bg-white border-b border-slate-200 px-4 lg:px-6 flex items-center justify-between gap-4 sticky top-0 z-30 shadow-xs select-none">
-      {/* Left: Sidebar toggle & Current Context */}
-      <div className="flex items-center gap-3 shrink-0">
+    <header className="h-14 shrink-0 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-3 sm:px-5 flex items-center justify-between gap-3 sticky top-0 z-30 select-none">
+      {/* Left: Drawer/Sidebar Toggle + Current View Context */}
+      <div className="flex items-center gap-2.5 min-w-0">
         <button
+          type="button"
           onClick={onToggleSidebar}
-          className="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
-          title={isSidebarCollapsed ? 'Desplegar barra lateral' : 'Plegar barra lateral'}
-          aria-label="Alternar barra lateral"
+          className="min-h-10 min-w-10 flex items-center justify-center rounded-xl text-slate-600 hover:text-slate-950 hover:bg-slate-100 cursor-pointer shrink-0"
+          aria-label={isSidebarCollapsed ? 'Expandir menú lateral' : 'Contraer menú lateral'}
+          title={isSidebarCollapsed ? 'Expandir menú' : 'Contraer menú'}
         >
-          <Menu className="w-5 h-5" />
+          <Menu className="w-5 h-5 lg:hidden" aria-hidden="true" />
+          {isSidebarCollapsed ? (
+            <PanelLeftOpen className="w-5 h-5 hidden lg:block" aria-hidden="true" />
+          ) : (
+            <PanelLeftClose className="w-5 h-5 hidden lg:block" aria-hidden="true" />
+          )}
         </button>
 
-        <div className="hidden sm:flex items-center gap-2 text-xs">
-          <span className="text-slate-400 font-medium">Sorteo Activo:</span>
-          {activeSession ? (
-            <span className="font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded-md truncate max-w-[140px] md:max-w-[200px]" title={activeSession.name}>
-              {activeSession.name}
-            </span>
-          ) : (
-            <span className="text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md font-medium">
-              Sin guardar
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="font-extrabold text-sm sm:text-base text-slate-900 truncate">
+            {currentTitle}
+          </span>
+
+          {activeSession && (
+            <span
+              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg truncate max-w-[180px] md:max-w-[260px]"
+              title={`Sorteo activo: ${activeSession.name}`}
+            >
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ backgroundColor: customization.primaryColor }}
+                aria-hidden="true"
+              />
+              <span className="truncate">{activeSession.name}</span>
             </span>
           )}
+
           {isSyncing && (
-            <span className="text-[11px] text-indigo-600 font-semibold animate-pulse">
-              Guardando...
+            <span
+              role="status"
+              aria-live="polite"
+              className="text-[11px] font-semibold text-indigo-600 animate-pulse shrink-0"
+            >
+              Guardando…
             </span>
           )}
         </div>
       </div>
 
-      {/* Center: Stepper / Flow Bar (no "Paso 1, Paso 2", just clean names) */}
-      <nav className="hidden md:flex items-center gap-1.5 overflow-x-auto py-1">
-        {steps.map((step, idx) => {
-          const isActive = currentTab === step.id;
-          const Icon = step.icon;
-
-          return (
-            <React.Fragment key={step.id}>
-              {idx > 0 && (
-                <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />
-              )}
-              <button
-                onClick={() => setCurrentTab(step.id)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                  isActive
-                    ? 'text-white shadow-xs font-semibold'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
-                style={{
-                  backgroundColor: isActive ? customization.primaryColor : 'transparent',
-                }}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{step.name}</span>
-                {step.isReady ? (
-                  <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white' : 'bg-emerald-500'}`} />
-                ) : (
-                  <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white/60' : 'bg-slate-300'}`} />
-                )}
-              </button>
-            </React.Fragment>
-          );
-        })}
-      </nav>
-
-      {/* Right: Actions */}
-      <div className="flex items-center gap-2">
+      {/* Right: Compact Essential Controls (no duplicate nav buttons) */}
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         {userRole !== 'operator' && onOpenShareScreen && (
           <button
+            type="button"
             onClick={onOpenShareScreen}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-indigo-200 bg-indigo-50/80 text-indigo-700 hover:bg-indigo-100 transition-colors cursor-pointer"
-            title="Compartir sorteo a una pantalla, televisor o proyector"
+            className="min-h-10 flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-indigo-200 bg-indigo-50/80 text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+            aria-label="Compartir sorteo a pantalla o televisor"
+            title="Proyectar en TV o proyector"
           >
-            <Tv className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Compartir a Pantalla</span>
+            <Tv className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">Proyectar</span>
             {viewerCount > 0 && (
               <span
-                className="px-1.5 py-0.2 rounded-full text-[10px] font-black text-white"
+                className="px-1.5 py-0.5 rounded-full text-[10px] font-black text-white tabular-nums"
                 style={{ backgroundColor: customization.primaryColor }}
               >
                 {viewerCount}
@@ -203,16 +147,22 @@ export default function TopHeader({
         )}
 
         <button
+          type="button"
           onClick={toggleFullScreen}
-          className="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
-          title={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa para proyección'}
-          aria-label="Pantalla completa"
+          className="hidden sm:flex min-h-10 min-w-10 items-center justify-center rounded-xl text-slate-600 hover:text-slate-950 hover:bg-slate-100 cursor-pointer"
+          aria-label={isFullscreen ? 'Salir de pantalla completa' : 'Activar pantalla completa'}
+          title={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
         >
-          {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
+          {isFullscreen ? (
+            <Minimize className="w-4 h-4" aria-hidden="true" />
+          ) : (
+            <Maximize className="w-4 h-4" aria-hidden="true" />
+          )}
         </button>
 
         {userRole !== 'operator' && (
           <button
+            type="button"
             onClick={() => {
               if (onRequestSettingsTab) {
                 onRequestSettingsTab();
@@ -220,20 +170,20 @@ export default function TopHeader({
                 setCurrentTab('settings');
               }
             }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-              currentTab === 'settings' 
-                ? 'bg-slate-900 text-white' 
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+            className={`min-h-10 min-w-10 sm:px-3 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold cursor-pointer ${
+              currentTab === 'settings'
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
             }`}
-            title="Configuración protegida"
+            aria-label="Configuración protegida"
+            title="Configuración"
           >
-            <Settings className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Configuración</span>
-            <Lock className="w-3 h-3 text-slate-400" />
+            <Settings className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="hidden md:inline">Ajustes</span>
+            <Lock className="w-3 h-3 hidden md:inline opacity-60" aria-hidden="true" />
           </button>
         )}
       </div>
     </header>
   );
 }
-

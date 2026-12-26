@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { RaffleSession, Participant, Prize, WinnerRecord, RaffleConfig, Customization } from '../types';
 import type { Ticket, TicketConfig } from '../types/ticket';
-import { FolderOpen, Plus, Save, Trash2, Calendar, Users, Gift, Trophy, Play, Download, Upload } from 'lucide-react';
+import { FolderOpen, Plus, Save, Trash2, Calendar, Users, Gift, Trophy, Play, Download, Upload, Copy } from 'lucide-react';
 import { useNotification } from '../context/NotificationContext';
+import ActionMenu from '../components/ActionMenu';
 
 interface SessionsViewProps {
   sessions: RaffleSession[];
@@ -179,14 +180,42 @@ export default function SessionsView({
     });
   };
 
+  const sessionOverflowItems = [
+    ...(activeSession
+      ? [
+          {
+            id: 'save-copy',
+            label: 'Guardar como copia',
+            icon: Copy,
+            onClick: () => setIsSaving(true),
+          },
+        ]
+      : []),
+    {
+      id: 'export-json',
+      label: 'Exportar respaldo JSON',
+      icon: Download,
+      onClick: handleExportCampaignJson,
+    },
+    {
+      id: 'import-json',
+      label: 'Importar campaña JSON',
+      icon: Upload,
+      onClick: () => importCampaignInputRef.current?.click(),
+    },
+  ];
+
   return (
-    <div className="w-full animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
-        <div>
-          <h2 className="text-3xl font-bold text-gray-800">Mis Sorteos</h2>
-          <p className="text-gray-500 mt-1">Guarda tu progreso, exporta/restaura campañas completas o inicia un sorteo nuevo.</p>
+    <div className="w-full space-y-6 pb-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Mis Sorteos</h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+            Administra tus campañas, cambia de evento o crea un nuevo sorteo.
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+
+        <div className="flex items-center gap-2 shrink-0">
           <input
             ref={importCampaignInputRef}
             type="file"
@@ -194,66 +223,42 @@ export default function SessionsView({
             onChange={handleImportCampaignJson}
             className="hidden"
           />
-          <button
-            onClick={handleExportCampaignJson}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold transition-colors cursor-pointer"
-            title="Descargar respaldo completo JSON de esta campaña"
-          >
-            <Download className="w-4 h-4" />
-            <span>Exportar JSON</span>
-          </button>
-          <button
-            onClick={() => importCampaignInputRef.current?.click()}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold transition-colors cursor-pointer"
-            title="Restaurar una campaña desde archivo JSON"
-          >
-            <Upload className="w-4 h-4" />
-            <span>Importar JSON</span>
-          </button>
-          {currentData.participants.length > 0 && onNextStep && (
-            <button
-              onClick={onNextStep}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-white font-medium transition-transform hover:scale-105 shadow-sm"
-              style={{ backgroundColor: customization.primaryColor }}
-            >
-              <span>Ver Boletos</span>
-              <Play className="w-3.5 h-3.5 fill-white" />
-            </button>
-          )}
+
           {activeSession ? (
-            <>
-              <button
-                onClick={handleUpdateCurrent}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl text-white font-medium transition-colors shadow-sm"
-                style={{ backgroundColor: customization.primaryColor }}
-              >
-                <Save className="w-4 h-4" />
-                Actualizar "{activeSession.name}"
-              </button>
-              <button
-                onClick={() => setIsSaving(true)}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl text-gray-700 bg-white border border-gray-200 hover:bg-gray-50 font-medium transition-colors"
-              >
-                Guardar como copia
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={handleUpdateCurrent}
+              className="min-h-10 flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold cursor-pointer"
+            >
+              <Save className="w-4 h-4" aria-hidden="true" />
+              <span>Guardar</span>
+            </button>
           ) : (
             <button
+              type="button"
               onClick={() => setIsSaving(true)}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-white font-medium transition-colors shadow-sm"
-              style={{ backgroundColor: customization.primaryColor }}
+              className="min-h-10 flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold cursor-pointer"
             >
-              <Save className="w-4 h-4" />
-              Guardar Sorteo
+              <Save className="w-4 h-4" aria-hidden="true" />
+              <span>Guardar</span>
             </button>
           )}
+
           <button
+            type="button"
             onClick={handleNewSessionClick}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl text-gray-700 bg-white border border-gray-200 hover:bg-gray-50 font-medium transition-colors"
+            className="min-h-10 flex items-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs font-bold shadow-xs hover:opacity-95 cursor-pointer"
+            style={{ backgroundColor: customization.primaryColor }}
           >
-            <Plus className="w-4 h-4" />
-            Nuevo Sorteo
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span>Nuevo Sorteo</span>
           </button>
+
+          <ActionMenu
+            label="Más"
+            ariaLabel="Más acciones de sorteos"
+            items={sessionOverflowItems}
+          />
         </div>
       </div>
 

@@ -222,9 +222,9 @@ export default function Sidebar({
         )}
 
         {/* Navigation Section */}
-        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+        <nav aria-label="Menú principal" className="flex-1 overflow-y-auto overscroll-contain px-3 py-3 space-y-1">
           {!isCollapsed && (
-            <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
               Navegación
             </p>
           )}
@@ -236,9 +236,12 @@ export default function Sidebar({
             return (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => handleSelectTab(tab.id)}
+                aria-current={isActive ? 'page' : undefined}
+                aria-label={isCollapsed ? tab.label : undefined}
                 title={isCollapsed ? tab.label : undefined}
-                className={`w-full group flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all relative ${
+                className={`w-full min-h-11 group flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm relative cursor-pointer ${
                   isActive 
                     ? 'text-white shadow-xs font-semibold' 
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -249,9 +252,9 @@ export default function Sidebar({
               >
                 <div className={`flex items-center gap-3 min-w-0 ${isCollapsed ? 'justify-center' : ''}`}>
                   <div className="relative shrink-0">
-                    <Icon className="w-5 h-5 transition-transform group-hover:scale-105" />
+                    <Icon className="w-5 h-5" aria-hidden="true" />
                     {isCollapsed && tab.badgeCount !== undefined && tab.badgeCount > 0 && (
-                      <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-slate-900 text-white text-[9px] font-bold flex items-center justify-center">
+                      <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-slate-900 text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
                         {tab.badgeCount > 99 ? '99+' : tab.badgeCount}
                       </span>
                     )}
@@ -261,7 +264,7 @@ export default function Sidebar({
                     <div className="truncate text-left flex items-center gap-2">
                       <span className="truncate">{tab.label}</span>
                       {tab.requiresAuth && (
-                        <Lock className={`w-3.5 h-3.5 ${isActive ? 'text-white/80' : 'text-slate-400'}`} />
+                        <Lock className={`w-3.5 h-3.5 ${isActive ? 'text-white/80' : 'text-slate-400'}`} aria-hidden="true" />
                       )}
                     </div>
                   )}
@@ -277,7 +280,7 @@ export default function Sidebar({
               </button>
             );
           })}
-        </div>
+        </nav>
 
         {/* Footer Area: Collapse & Logout */}
         <div className="p-3 border-t border-slate-100 space-y-1">

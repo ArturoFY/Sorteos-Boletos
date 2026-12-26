@@ -78,78 +78,100 @@ export const TicketPreview: React.FC<TicketPreviewProps> = ({
     }
   };
 
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsFullscreen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isFullscreen]);
+
   const isLightStyle = config.ticketVariant === 'light';
 
   return (
-    <div className="bg-white border border-amber-200/90 rounded-2xl p-4 sm:p-6 shadow-sm flex flex-col gap-3.5 sm:gap-4">
+    <div className="bg-white border border-amber-200/90 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3.5 h-full">
       {/* Header bar with Style Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-amber-100">
-        <div>
+        <div className="min-w-0">
           <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#b45309] bg-amber-100/70 px-2.5 py-0.5 rounded-full">
             Vista Previa en Vivo
           </span>
           <h2 className="text-base sm:text-lg font-black text-amber-950 mt-1 flex items-center gap-2">
             <span>Boleto Digital</span>
-            <span className="text-xs px-2 py-0.5 rounded-md bg-amber-50 text-[#b45309] border border-amber-300 font-mono font-bold">
+            <span className="text-xs px-2 py-0.5 rounded-md bg-amber-50 text-[#b45309] border border-amber-300 font-mono tabular-nums font-bold">
               {config.numberPrefix}{currentTicket.formattedNumber}
             </span>
           </h2>
         </div>
 
-        {/* Ticket Style Selector (Original vs Light) */}
-        {onUpdateVariant && (
-          <div className="flex items-center gap-1 bg-amber-50/80 p-1 rounded-xl border border-amber-200 text-xs">
-            <button
-              onClick={() => onUpdateVariant('original')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
-                !isLightStyle
-                  ? 'bg-[#ffb700] text-amber-950 shadow-xs'
-                  : 'text-amber-800 hover:text-amber-950'
-              }`}
-              title="Estilo Original Prestige (Predeterminado)"
-            >
-              <Moon className="w-3.5 h-3.5 text-amber-950" />
-              <span>Estilo Original</span>
-            </button>
-            <button
-              onClick={() => onUpdateVariant('light')}
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
-                isLightStyle
-                  ? 'bg-[#ffb700] text-amber-950 shadow-xs'
-                  : 'text-amber-800 hover:text-amber-950'
-              }`}
-              title="Estilo Claro Blanco & Dorado"
-            >
-              <Sun className="w-3.5 h-3.5 text-amber-950" />
-              <span>Estilo Claro</span>
-            </button>
-          </div>
-        )}
+        <div className="flex items-center gap-1.5">
+          {onUpdateVariant && (
+            <div className="flex items-center gap-1 bg-amber-50/80 p-1 rounded-xl border border-amber-200 text-xs" role="group" aria-label="Estilo visual del boleto">
+              <button
+                type="button"
+                onClick={() => onUpdateVariant('original')}
+                aria-pressed={!isLightStyle}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer flex items-center gap-1.5 ${
+                  !isLightStyle
+                    ? 'bg-[#ffb700] text-amber-950 shadow-xs'
+                    : 'text-amber-800 hover:text-amber-950'
+                }`}
+              >
+                <Moon className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Oscuro</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onUpdateVariant('light')}
+                aria-pressed={isLightStyle}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer flex items-center gap-1.5 ${
+                  isLightStyle
+                    ? 'bg-[#ffb700] text-amber-950 shadow-xs'
+                    : 'text-amber-800 hover:text-amber-950'
+                }`}
+              >
+                <Sun className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Claro</span>
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setIsFullscreen(true)}
+            aria-label="Ampliar vista previa del boleto"
+            title="Ver boleto ampliado"
+            className="min-h-9 min-w-9 p-2 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-amber-900 flex items-center justify-center cursor-pointer"
+          >
+            <ZoomIn className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
-      {/* Canvas container */}
-      <div className="relative group overflow-hidden rounded-xl border border-amber-300/80 bg-amber-50/20 p-2 sm:p-3 shadow-inner">
-        <div className="relative overflow-x-auto overflow-y-hidden rounded-lg flex items-center justify-center">
+      {/* Canvas container filling 100% width with preserved 3:1 aspect ratio */}
+      <div className="relative rounded-xl border border-amber-300/80 bg-amber-50/20 p-2 sm:p-3 shadow-inner flex-1 flex flex-col justify-center">
+        <div className="relative rounded-lg flex items-center justify-center w-full">
           <canvas
             ref={canvasRef}
-            className="w-full max-w-full h-auto rounded-lg shadow-md block object-contain select-none"
-            style={{ maxHeight: '310px' }}
+            onClick={() => setIsFullscreen(true)}
+            className="w-full h-auto aspect-[3/1] rounded-lg shadow-md block object-contain select-none cursor-zoom-in"
           />
         </div>
 
         {/* Dynamic participant line status */}
-        <div className="mt-2 pt-2 border-t border-amber-200/60 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-1.5 text-amber-900">
-            <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+        <div className="mt-2.5 pt-2 border-t border-amber-200/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-1.5 text-amber-900 min-w-0">
+            <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
             <span>Participante:</span>
-            <strong className="text-amber-950 font-bold">
-              {currentTicket.nombre.trim() || '(Esperando nombre...)'}
+            <strong className="text-amber-950 font-bold truncate">
+              {currentTicket.nombre.trim() || '(Esperando nombre…)'}
             </strong>
           </div>
           {currentTicket.telefono && (
-            <div className="text-amber-800">
+            <div className="text-amber-800 shrink-0">
               Tel:{' '}
-              <span className="text-emerald-700 font-mono font-bold">
+              <span className="text-emerald-700 font-mono tabular-nums font-bold">
                 {currentTicket.countryCode} {currentTicket.telefono}
               </span>
             </div>
@@ -157,62 +179,63 @@ export const TicketPreview: React.FC<TicketPreviewProps> = ({
         </div>
       </div>
 
-      {/* Export Options: PNG, PDF and Copy */}
-      <div className="grid grid-cols-3 gap-2 pt-1">
-        {/* Copy Image Button */}
+      {/* Compact Export Bar */}
+      <div className="grid grid-cols-3 gap-2">
         <button
+          type="button"
           onClick={handleCopyImage}
-          className="flex items-center justify-center gap-1.5 py-2.5 sm:py-3 px-2 bg-amber-50 hover:bg-amber-100 text-amber-950 font-bold rounded-xl text-xs transition cursor-pointer border border-amber-200 shadow-xs"
+          className="min-h-10 flex items-center justify-center gap-1.5 py-2 px-2 bg-amber-50 hover:bg-amber-100 text-amber-950 font-bold rounded-xl text-xs cursor-pointer border border-amber-200"
         >
           {copiedImage ? (
             <>
-              <Check className="w-4 h-4 text-emerald-700 stroke-[3]" />
-              <span className="text-emerald-800 font-extrabold">¡Copiada!</span>
+              <Check className="w-4 h-4 text-emerald-700 stroke-[3]" aria-hidden="true" />
+              <span className="text-emerald-800 font-extrabold">¡Copiado!</span>
             </>
           ) : (
             <>
-              <Copy className="w-4 h-4 text-[#ffb700]" />
-              <span className="truncate">Copiar Imagen</span>
+              <Copy className="w-4 h-4 text-[#d97706]" aria-hidden="true" />
+              <span className="truncate">Copiar</span>
             </>
           )}
         </button>
 
-        {/* Download PNG Button */}
         <button
+          type="button"
           onClick={handleDownloadPNG}
-          className="flex items-center justify-center gap-1.5 py-2.5 sm:py-3 px-2 bg-[#ffb700] hover:bg-[#f5a800] text-amber-950 font-black rounded-xl text-xs transition cursor-pointer shadow-xs"
-          title="Descargar imagen nítida PNG"
+          className="min-h-10 flex items-center justify-center gap-1.5 py-2 px-2 bg-[#ffb700] hover:bg-[#f5a800] text-amber-950 font-black rounded-xl text-xs cursor-pointer shadow-xs"
         >
-          <Download className="w-4 h-4 stroke-[2.5]" />
-          <span className="truncate">Descargar PNG</span>
+          <Download className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
+          <span className="truncate">PNG</span>
         </button>
 
-        {/* Download PDF Button (NEW!) */}
         <button
+          type="button"
           onClick={handleDownloadPDF}
           disabled={isPdfLoading}
-          className="flex items-center justify-center gap-1.5 py-2.5 sm:py-3 px-2 bg-amber-50 hover:bg-amber-100 text-amber-950 font-bold rounded-xl text-xs transition cursor-pointer border border-amber-200 shadow-xs disabled:opacity-50"
-          title="Descargar boleto en formato PDF listo para imprimir"
+          className="min-h-10 flex items-center justify-center gap-1.5 py-2 px-2 bg-amber-50 hover:bg-amber-100 text-amber-950 font-bold rounded-xl text-xs cursor-pointer border border-amber-200 disabled:opacity-50"
         >
-          <FileText className="w-4 h-4 text-[#d97706]" />
-          <span className="truncate">{isPdfLoading ? 'Creando PDF...' : 'Descargar PDF'}</span>
+          <FileText className="w-4 h-4 text-[#d97706]" aria-hidden="true" />
+          <span className="truncate">{isPdfLoading ? 'Creando…' : 'PDF'}</span>
         </button>
       </div>
 
-      {/* Fullscreen / Expanded preview Modal */}
+      {/* Fullscreen Preview Modal */}
       {isFullscreen && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex flex-col p-4 sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Vista ampliada del boleto"
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex flex-col p-3 sm:p-6 overscroll-contain"
           onClick={() => setIsFullscreen(false)}
         >
           <div
             className="relative max-w-5xl w-full m-auto bg-white border border-amber-300 rounded-2xl p-4 sm:p-6 shadow-2xl flex flex-col gap-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-amber-100 pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-100 pb-3">
               <div>
                 <h3 className="text-base sm:text-lg font-black text-amber-950">
-                  Boleto N° {config.numberPrefix}{currentTicket.formattedNumber}
+                  Boleto {config.numberPrefix}{currentTicket.formattedNumber}
                 </h3>
                 <p className="text-xs text-amber-800">
                   {currentTicket.nombre || 'Sin nombre asignado'} • {currentTicket.telefono ? `${currentTicket.countryCode} ${currentTicket.telefono}` : 'Sin teléfono'}
@@ -220,30 +243,36 @@ export const TicketPreview: React.FC<TicketPreviewProps> = ({
               </div>
               <div className="flex items-center gap-2">
                 <button
+                  type="button"
                   onClick={handleDownloadPNG}
-                  className="px-3 py-1.5 bg-[#ffb700] text-amber-950 font-bold text-xs rounded-lg cursor-pointer"
+                  className="px-3 py-2 bg-[#ffb700] text-amber-950 font-bold text-xs rounded-xl cursor-pointer"
                 >
-                  Descargar PNG
+                  PNG
                 </button>
                 <button
+                  type="button"
                   onClick={handleDownloadPDF}
-                  className="px-3 py-1.5 bg-amber-50 border border-amber-200 text-amber-950 font-bold text-xs rounded-lg cursor-pointer"
+                  className="px-3 py-2 bg-amber-50 border border-amber-200 text-amber-950 font-bold text-xs rounded-xl cursor-pointer"
                 >
-                  Descargar PDF
+                  PDF
                 </button>
                 <button
+                  type="button"
                   onClick={() => setIsFullscreen(false)}
-                  className="p-1.5 text-neutral-400 hover:text-neutral-700 rounded-lg text-xs cursor-pointer"
+                  aria-label="Cerrar vista ampliada"
+                  className="px-3 py-2 text-slate-600 hover:text-slate-950 hover:bg-slate-100 rounded-xl text-xs font-bold cursor-pointer"
                 >
-                  ✕ Cerrar
+                  Cerrar
                 </button>
               </div>
             </div>
 
-            <div className="overflow-auto max-h-[75vh] flex items-center justify-center p-2 bg-amber-50/30 rounded-xl border border-amber-200">
+            <div className="overflow-auto max-h-[75dvh] flex items-center justify-center p-2 bg-amber-50/30 rounded-xl border border-amber-200">
               <img
                 src={canvasRef.current?.toDataURL('image/png')}
-                alt="Boleto Sorteo"
+                alt={`Boleto ${config.numberPrefix}${currentTicket.formattedNumber}`}
+                width={1800}
+                height={600}
                 className="max-w-full h-auto rounded shadow-lg"
               />
             </div>

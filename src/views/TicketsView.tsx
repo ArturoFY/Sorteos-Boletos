@@ -23,6 +23,7 @@ import {
   updateTicketStatusApi,
 } from '../utils/api';
 import type { UserRole } from '../utils/auth';
+import ActionMenu, { ActionMenuItem } from '../components/ActionMenu';
 import { TicketPreview } from '../components/tickets/TicketPreview';
 import { TicketForm } from '../components/tickets/TicketForm';
 import { TicketHistory } from '../components/tickets/TicketHistory';
@@ -327,31 +328,74 @@ export default function TicketsView({
     });
   };
 
+  const ticketOverflowActions: ActionMenuItem[] = [
+    {
+      id: 'import',
+      label: isImporting ? 'Importando…' : 'Importar CSV / Excel / JSON',
+      icon: Upload,
+      disabled: isImporting,
+      onClick: () => fileInputRef.current?.click(),
+    },
+    ...(!isOperator
+      ? [
+          {
+            id: 'design',
+            label: 'Personalizar diseño del boleto',
+            icon: Sliders,
+            onClick: () => setIsSettingsOpen(true),
+          },
+          ...(prizes.length > 0
+            ? [
+                {
+                  id: 'sync-prizes',
+                  label: 'Sincronizar premios del sorteo',
+                  icon: Gift,
+                  onClick: handleSyncPrizesFromRaffle,
+                },
+              ]
+            : []),
+          {
+            id: 'reset-0001',
+            label: 'Reiniciar correlativo a 0001',
+            icon: RotateCcw,
+            onClick: handleResetTo0001,
+          },
+        ]
+      : []),
+    {
+      id: 'sample',
+      label: 'Rellenar con datos de prueba',
+      icon: Sparkles,
+      onClick: handleLoadSampleData,
+    },
+  ];
+
   return (
-    <div className="w-full space-y-5 sm:space-y-6 pb-8">
-      {/* Header Toolbar */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+    <div className="w-full space-y-5 pb-6">
+      {/* Compact Header Toolbar (1 primary CTA + 1 clean menu, no button overload) */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <div
-            className="w-11 h-11 rounded-2xl flex items-center justify-center text-white shadow-sm shrink-0"
+            className="w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-xs shrink-0"
             style={{ backgroundColor: customization.primaryColor }}
+            aria-hidden="true"
           >
             <TicketIcon className="w-5 h-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-xl sm:text-2xl font-bold text-slate-900">Emisión de Boletos</h2>
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold border border-amber-300">
+              <h1 className="text-lg sm:text-xl font-extrabold text-slate-900">Emisión de Boletos</h1>
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold tabular-nums border border-amber-300">
                 {tickets.length} emitidos
               </span>
             </div>
-            <p className="text-xs sm:text-sm text-slate-500">
-              Correlativo atómico en servidor con QR verificable y sincronización automática con Participantes.
+            <p className="text-xs text-slate-500">
+              Correlativo atómico con QR verificable y sincronización automática con Participantes.
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <input
             ref={fileInputRef}
             type="file"
@@ -359,111 +403,86 @@ export default function TicketsView({
             onChange={handleImportFile}
             className="hidden"
           />
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            disabled={isImporting}
-            className="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
-            title="Importar boletos emitidos previamente desde CSV, Excel o JSON"
-          >
-            <Upload className="w-4 h-4 text-emerald-700" />
-            <span>{isImporting ? 'Importando...' : 'Importar CSV / Excel'}</span>
-          </button>
 
           <button
+            type="button"
             onClick={() => setIsBatchOpen(true)}
-            className="px-3 py-2 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-950 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+            className="min-h-10 px-3.5 py-2 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-950 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
           >
-            <Users className="w-4 h-4 text-amber-700" />
-            <span>Emisión por Lote</span>
+            <Users className="w-4 h-4 text-amber-700" aria-hidden="true" />
+            <span>Por Lote</span>
           </button>
-
-          {!isOperator && prizes.length > 0 && (
-            <button
-              onClick={handleSyncPrizesFromRaffle}
-              className="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
-              title="Copiar los primeros 3 premios de la pestaña Premios al diseño del boleto"
-            >
-              <Gift className="w-4 h-4" />
-              <span>Usar Premios del Sorteo</span>
-            </button>
-          )}
-
-          {!isOperator && (
-            <button
-              onClick={() => setIsSettingsOpen(true)}
-              className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
-            >
-              <Sliders className="w-4 h-4" />
-              <span>Diseño del Boleto</span>
-            </button>
-          )}
-
-          {!isOperator && (
-            <button
-              onClick={handleResetTo0001}
-              className="px-2.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 rounded-xl text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
-              title="Reiniciar numeración correlativa al 0001"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>0001</span>
-            </button>
-          )}
 
           {!isOperator && tickets.length > 0 && onNextStep && (
             <button
+              type="button"
               onClick={onNextStep}
-              className="px-3.5 py-2 rounded-xl text-white text-xs font-bold flex items-center gap-1.5 shadow-xs hover:opacity-95 transition cursor-pointer"
+              className="min-h-10 px-3.5 py-2 rounded-xl text-white text-xs font-bold flex items-center gap-1.5 shadow-xs hover:opacity-95 cursor-pointer"
               style={{ backgroundColor: customization.primaryColor }}
             >
-              <span>Ver Participantes</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <span>Participantes</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           )}
+
+          <ActionMenu
+            label="Opciones"
+            ariaLabel="Más opciones de emisión de boletos"
+            items={ticketOverflowActions}
+          />
         </div>
       </div>
 
       {/* Friendly Success Notification Banner */}
       {lastEmittedNotification && (
-        <div className="p-3 sm:p-4 bg-white border border-amber-300 rounded-2xl flex flex-wrap items-center justify-between gap-3 shadow-sm">
-          <div className="flex items-center gap-3">
+        <div
+          role="status"
+          aria-live="polite"
+          className="p-3.5 sm:p-4 bg-white border border-amber-300 rounded-2xl flex flex-wrap items-center justify-between gap-3 shadow-xs"
+        >
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
-              <Check className="w-4 h-4 stroke-[3]" />
+              <Check className="w-4 h-4 stroke-[3]" aria-hidden="true" />
             </div>
-            <div className="text-xs sm:text-sm">
-              <p className="font-extrabold text-amber-950">
-                ¡Boleto guardado con QR!{' '}
-                <span className="font-mono text-[#b45309] font-black">
+            <div className="text-xs sm:text-sm min-w-0">
+              <p className="font-extrabold text-amber-950 flex items-center gap-1.5 flex-wrap">
+                <span>Boleto guardado con QR</span>
+                <span className="font-mono tabular-nums text-[#b45309] font-black">
                   {ticketConfig.numberPrefix}
                   {lastEmittedNotification.formattedNumber}
                 </span>
                 {lastEmittedNotification.verificationCode && (
-                  <span className="ml-2 text-[11px] font-mono bg-amber-100 px-2 py-0.5 rounded text-amber-900">
+                  <span className="text-[11px] font-mono bg-amber-100 px-2 py-0.5 rounded text-amber-900">
                     {lastEmittedNotification.verificationCode}
                   </span>
                 )}
               </p>
-              <p className="text-amber-800 text-xs">
-                Participante: <strong className="text-amber-950">{lastEmittedNotification.nombre}</strong> • Ya está registrado en el servidor.
+              <p className="text-amber-800 text-xs truncate">
+                Participante: <strong className="text-amber-950">{lastEmittedNotification.nombre}</strong>
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
+              type="button"
               onClick={() => setVerifyModalTicket(lastEmittedNotification)}
-              className="px-3 py-1.5 bg-[#ffb700] hover:bg-[#f5a800] text-amber-950 rounded-xl text-xs font-black transition cursor-pointer shadow-xs"
+              className="min-h-9 px-3 py-1.5 bg-[#ffb700] hover:bg-[#f5a800] text-amber-950 rounded-xl text-xs font-black cursor-pointer shadow-xs"
             >
-              Enviar por WhatsApp
+              WhatsApp
             </button>
             <button
+              type="button"
               onClick={() => downloadTicketPDF(lastEmittedNotification, ticketConfig)}
-              className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 rounded-xl text-xs font-bold transition cursor-pointer"
+              className="min-h-9 px-3 py-1.5 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 rounded-xl text-xs font-bold cursor-pointer"
             >
               PDF
             </button>
             <button
+              type="button"
               onClick={() => setLastEmittedNotification(null)}
-              className="p-1 text-neutral-400 hover:text-neutral-700 rounded text-xs cursor-pointer"
+              aria-label="Cerrar aviso de boleto emitido"
+              className="min-h-9 min-w-9 text-slate-400 hover:text-slate-700 rounded-lg text-xs cursor-pointer flex items-center justify-center"
             >
               ✕
             </button>
@@ -471,9 +490,9 @@ export default function TicketsView({
         </div>
       )}
 
-      {/* Side-by-Side Form & Live Ticket Preview */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
-        <div className="lg:col-span-5 w-full">
+      {/* Side-by-Side Form & Live Ticket Preview (Equal height, 100% width, zero wasted space) */}
+      <section className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+        <div className="xl:col-span-5 w-full flex flex-col">
           <TicketForm
             currentData={formData}
             onChangeData={setFormData}
@@ -483,19 +502,9 @@ export default function TicketsView({
             onSaveTicketAndNext={handleSaveTicketAndNext}
             onResetFields={handleResetFields}
           />
-
-          <div className="mt-2 text-right">
-            <button
-              onClick={handleLoadSampleData}
-              className="text-[11px] text-[#b45309] hover:underline inline-flex items-center gap-1 cursor-pointer transition font-semibold"
-            >
-              <Sparkles className="w-3 h-3 text-[#ffb700]" />
-              <span>Rellenar con datos de prueba</span>
-            </button>
-          </div>
         </div>
 
-        <div className="lg:col-span-7 w-full">
+        <div className="xl:col-span-7 w-full flex flex-col">
           <TicketPreview
             currentTicket={previewTicket}
             config={ticketConfig}

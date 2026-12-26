@@ -192,14 +192,14 @@ export default function AdminSaasView({
   };
 
   return (
-    <div className="w-full space-y-6 pb-10">
+    <div className="w-full space-y-6 pb-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">
+        <div className="min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
             Equipo, Seguridad y SaaS
-          </h2>
-          <p className="text-sm text-slate-500 mt-1">
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-1">
             Empresa activa: <strong className="text-slate-800">{currentUser.tenantName}</strong> • Rol:{' '}
             <span className="uppercase font-bold text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700">
               {currentUser.role}
@@ -207,12 +207,16 @@ export default function AdminSaasView({
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-xs">
+        <div
+          role="tablist"
+          aria-label="Secciones de administración"
+          className="flex flex-wrap gap-1 bg-white p-1 rounded-2xl border border-slate-200 shadow-xs"
+        >
           {[
-            { id: 'team', label: 'Equipo y Roles', icon: Users, show: true },
-            { id: 'tenants', label: 'Empresas SaaS', icon: Building2, show: isSuperAdmin },
+            { id: 'team', label: 'Equipo', icon: Users, show: true },
+            { id: 'tenants', label: 'Empresas', icon: Building2, show: isSuperAdmin },
             { id: 'audit', label: 'Auditoría', icon: ShieldAlert, show: true },
-            { id: 'backups', label: 'Respaldos SQLite', icon: Database, show: true },
+            { id: 'backups', label: 'Respaldos', icon: Database, show: true },
           ]
             .filter((t) => t.show)
             .map((tab) => {
@@ -221,13 +225,16 @@ export default function AdminSaasView({
               return (
                 <button
                   key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
                   onClick={() => setSection(tab.id as any)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                  className={`min-h-10 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
                     active ? 'text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
                   }`}
                   style={{ backgroundColor: active ? customization.primaryColor : 'transparent' }}
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{tab.label}</span>
                 </button>
               );

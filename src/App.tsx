@@ -1,23 +1,12 @@
-import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import React, { Suspense, lazy, useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { Participant, RaffleConfig, Customization, WinnerRecord, Prize, RaffleSession, LiveScreenState } from './types';
 import { DEFAULT_TICKET_CONFIG, Ticket, TicketConfig } from './types/ticket';
 import { getParticipantName } from './utils/participantHelpers';
 import Sidebar from './components/Sidebar';
 import TopHeader from './components/TopHeader';
+import MobileBottomNav from './components/MobileBottomNav';
 import PasswordModal from './components/PasswordModal';
 import ShareScreenModal from './components/ShareScreenModal';
-import ParticipantsView from './views/ParticipantsView';
-import PrizesView from './views/PrizesView';
-import SettingsView from './views/SettingsView';
-import RaffleView from './views/RaffleView';
-import HistoryView from './views/HistoryView';
-import SessionsView from './views/SessionsView';
-import TicketsView, { ticketToParticipant } from './views/TicketsView';
-import AdminSaasView from './views/AdminSaasView';
-import LandingView from './views/LandingView';
-import LoginView from './views/LoginView';
-import VerifyTicketView from './views/VerifyTicketView';
-import DisplayScreenView from './views/DisplayScreenView';
 import { AuthUser, fetchAuthSession, logoutSession } from './utils/auth';
 import {
   createOrSaveSessionApi,
@@ -31,7 +20,56 @@ import {
 import { getOrCreateRoomCode, regenerateRoomCode, ScreenSyncHost } from './utils/screenSync';
 import { NotificationProvider, useNotification } from './context/NotificationContext';
 
-const DEFAULT_FONT = "'Baloo 2', 'Baloo', cursive, sans-serif";
+const ParticipantsView = lazy(() => import('./views/ParticipantsView'));
+const PrizesView = lazy(() => import('./views/PrizesView'));
+const SettingsView = lazy(() => import('./views/SettingsView'));
+const RaffleView = lazy(() => import('./views/RaffleView'));
+const HistoryView = lazy(() => import('./views/HistoryView'));
+const SessionsView = lazy(() => import('./views/SessionsView'));
+const TicketsView = lazy(() => import('./views/TicketsView'));
+const AdminSaasView = lazy(() => import('./views/AdminSaasView'));
+const LandingView = lazy(() => import('./views/LandingView'));
+const LoginView = lazy(() => import('./views/LoginView'));
+const VerifyTicketView = lazy(() => import('./views/VerifyTicketView'));
+const DisplayScreenView = lazy(() => import('./views/DisplayScreenView'));
+
+function ticketToParticipant(ticket: Ticket, config: TicketConfig): Participant {
+  const fullPhone = ticket.telefono
+    ? `${ticket.countryCode ? ticket.countryCode + ' ' : ''}${ticket.telefono}`.trim()
+    : '';
+  return {
+    _id: ticket.id,
+    _ticketId: ticket.id,
+    'N° Boleto': `${config.numberPrefix}${ticket.formattedNumber}`,
+    Nombre: ticket.nombre,
+    Teléfono: fullPhone,
+    Estado: ticket.status === 'delivered' ? 'Enviado por WhatsApp' : 'Emitido',
+    Fecha: new Date(ticket.createdAt).toLocaleString('es-PE'),
+    ...(ticket.verificationCode ? { Código: ticket.verificationCode } : {}),
+  };
+}
+
+function ViewFallback() {
+  return (
+    <div className="flex flex-col items-center justify-center min-h-[260px] w-full gap-3 py-12" role="status" aria-live="polite">
+      <div className="animate-spin rounded-full h-9 w-9 border-2 border-slate-200 border-t-[#F25019]" aria-hidden="true" />
+      <p className="text-xs font-semibold text-slate-500">Cargando vista…</p>
+    </div>
+  );
+}
+
+const TAB_DOCUMENT_TITLES: Record<string, string> = {
+  sessions: 'Mis Sorteos',
+  tickets: 'Boletos',
+  participants: 'Participantes',
+  prizes: 'Premios',
+  raffle: 'Sorteo en Vivo',
+  history: 'Historial y Actas',
+  'admin-saas': 'SaaS y Equipo',
+  settings: 'Configuración',
+};
+
+const DEFAULT_FONT = "'Plus Jakarta Sans', 'Baloo 2', system-ui, sans-serif";
 const DEFAULT_CUSTOMIZATION: Customization = {
   primaryColor: '#4f46e5',
   secondaryColor: '#818cf8',
@@ -654,39 +692,62 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
     setIsSettingsModalOpen(true);
   };
 
+  const verifyCode = getVerifyCodeFromPath(pathname);
+  const effectiveTab = userRole === 'operator' ? 'tickets' : currentTab;
+
+  // Dynamic WCAG 2.4.2 SPA document title
+  useEffect(() => {
+    if (viewerRoomCode) {
+      document.title = `Proyección en Vivo (${viewerRoomCode}) | SorteoFlow`;
+    } else if (verifyCode) {
+      document.title = `Verificar Boleto ${verifyCode} | SorteoFlow`;
+    } else if (!isAuthenticated) {
+      document.title =
+        pathname === '/login'
+          ? 'Iniciar Sesión | SorteoFlow'
+          : 'SorteoFlow — Boletos Digitales y Sorteos en Vivo';
+    } else {
+      const tabTitle = TAB_DOCUMENT_TITLES[effectiveTab] || 'Panel';
+      document.title = `${tabTitle} — ${tenantName} | SorteoFlow`;
+    }
+  }, [viewerRoomCode, verifyCode, isAuthenticated, pathname, effectiveTab, tenantName]);
+
   // --- PUBLIC ROUTES ---
   // 1. Secondary Display / Projector Mode (?pantalla=CODE)
   if (viewerRoomCode) {
     return (
-      <DisplayScreenView
-        roomCode={viewerRoomCode}
-        defaultCustomization={customization}
-        onExit={() => {
-          const url = new URL(window.location.href);
-          url.searchParams.delete('pantalla');
-          window.history.replaceState({}, '', url.toString());
-          setViewerRoomCode(null);
-        }}
-      />
+      <Suspense fallback={<ViewFallback />}>
+        <DisplayScreenView
+          roomCode={viewerRoomCode}
+          defaultCustomization={customization}
+          onExit={() => {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('pantalla');
+            window.history.replaceState({}, '', url.toString());
+            setViewerRoomCode(null);
+          }}
+        />
+      </Suspense>
     );
   }
 
   // 2. Public QR Ticket Verification (/verificar/:code)
-  const verifyCode = getVerifyCodeFromPath(pathname);
   if (verifyCode) {
     return (
-      <VerifyTicketView
-        code={verifyCode}
-        onBackHome={() => navigatePath('/')}
-      />
+      <Suspense fallback={<ViewFallback />}>
+        <VerifyTicketView
+          code={verifyCode}
+          onBackHome={() => navigatePath('/')}
+        />
+      </Suspense>
     );
   }
 
   if (!isAuthChecked || (isAuthenticated && !isDataLoaded)) {
     return (
-      <div className="flex flex-col items-center justify-center h-screen bg-[#FFF9F4] gap-3">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#F25019]"></div>
-        <p className="text-xs font-medium text-slate-500">Conectando con la base de datos...</p>
+      <div className="flex flex-col items-center justify-center h-dvh w-full bg-[#FFF9F4] gap-3" role="status" aria-live="polite">
+        <div className="animate-spin rounded-full h-10 w-10 border-2 border-orange-200 border-t-[#F25019]" aria-hidden="true" />
+        <p className="text-xs font-semibold text-slate-600">Conectando con la base de datos…</p>
       </div>
     );
   }
@@ -695,51 +756,57 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
   if (!isAuthenticated) {
     if (pathname === '/login') {
       return (
-        <LoginView
-          initialMode={loginInitialMode}
-          onLoginSuccess={(user) => {
-            setAuthUser(user);
-            if (user.role === 'operator') {
-              setCurrentTab('tickets');
-            }
-            navigatePath('/');
-          }}
-          onEnterScreenMode={(code) => {
-            const url = new URL(window.location.href);
-            url.pathname = '/';
-            url.searchParams.set('pantalla', code);
-            window.history.replaceState({}, '', url.toString());
-            setPathname('/');
-            setViewerRoomCode(code);
-          }}
-          onBackToLanding={() => navigatePath('/')}
-        />
+        <Suspense fallback={<ViewFallback />}>
+          <LoginView
+            initialMode={loginInitialMode}
+            onLoginSuccess={(user) => {
+              setAuthUser(user);
+              if (user.role === 'operator') {
+                setCurrentTab('tickets');
+              }
+              navigatePath('/');
+            }}
+            onEnterScreenMode={(code) => {
+              const url = new URL(window.location.href);
+              url.pathname = '/';
+              url.searchParams.set('pantalla', code);
+              window.history.replaceState({}, '', url.toString());
+              setPathname('/');
+              setViewerRoomCode(code);
+            }}
+            onBackToLanding={() => navigatePath('/')}
+          />
+        </Suspense>
       );
     }
 
     return (
-      <LandingView
-        onGoToLogin={(mode = 'admin') => {
-          setLoginInitialMode(mode);
-          navigatePath('/login');
-        }}
-        onVerifyCode={(code) => navigatePath(`/verificar/${encodeURIComponent(code)}`)}
-      />
+      <Suspense fallback={<ViewFallback />}>
+        <LandingView
+          onGoToLogin={(mode = 'admin') => {
+            setLoginInitialMode(mode);
+            navigatePath('/login');
+          }}
+          onVerifyCode={(code) => navigatePath(`/verificar/${encodeURIComponent(code)}`)}
+        />
+      </Suspense>
     );
   }
 
-  // --- AUTHENTICATED WORKSPACE ---
-  const effectiveTab = userRole === 'operator' ? 'tickets' : currentTab;
-
+  // --- AUTHENTICATED WORKSPACE (100% dynamic viewport width & height) ---
   return (
     <div
-      className="flex h-screen w-screen overflow-hidden transition-colors duration-300"
+      className="flex h-dvh w-full overflow-hidden transition-colors duration-300"
       style={{
         backgroundColor: customization.backgroundColor,
         color: customization.textColor,
         fontFamily: customization.fontFamily,
       }}
     >
+      <a href="#main-content" className="skip-link">
+        Saltar al contenido principal
+      </a>
+
       <Sidebar
         currentTab={effectiveTab}
         setCurrentTab={setCurrentTab}
@@ -761,7 +828,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
         }}
       />
 
-      <div className="flex-1 min-w-0 flex flex-col h-screen overflow-hidden transition-all duration-300">
+      <div className="flex-1 min-w-0 flex flex-col h-dvh overflow-hidden">
         <TopHeader
           currentTab={effectiveTab}
           setCurrentTab={setCurrentTab}
@@ -786,125 +853,143 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
           userRole={userRole}
         />
 
-        <main className="flex-1 w-full overflow-y-auto p-4 sm:p-6 lg:p-8">
-          {effectiveTab === 'sessions' && (
-            <SessionsView
-              sessions={sessions}
-              setSessions={setSessions}
-              currentData={{
-                participants: rawParticipants,
-                columns,
-                prizes,
-                winners,
-                config,
-                tickets,
-                ticketConfig,
-              }}
-              onLoadSession={handleLoadSession}
-              onNewSession={handleNewSession}
-              onUpdateSession={handleUpdateSession}
-              onSaveNewSession={handleSaveNewSession}
-              onDeleteSession={handleDeleteSession}
-              activeSessionId={activeSessionId}
-              customization={customization}
-              onNextStep={() => setCurrentTab('tickets')}
-            />
-          )}
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 w-full overflow-y-auto px-3 py-4 sm:px-5 sm:py-5 lg:px-7 lg:py-6 pb-24 lg:pb-6 outline-none"
+        >
+          <Suspense fallback={<ViewFallback />}>
+            {effectiveTab === 'sessions' && (
+              <SessionsView
+                sessions={sessions}
+                setSessions={setSessions}
+                currentData={{
+                  participants: rawParticipants,
+                  columns,
+                  prizes,
+                  winners,
+                  config,
+                  tickets,
+                  ticketConfig,
+                }}
+                onLoadSession={handleLoadSession}
+                onNewSession={handleNewSession}
+                onUpdateSession={handleUpdateSession}
+                onSaveNewSession={handleSaveNewSession}
+                onDeleteSession={handleDeleteSession}
+                activeSessionId={activeSessionId}
+                customization={customization}
+                onNextStep={() => setCurrentTab('tickets')}
+              />
+            )}
 
-          {effectiveTab === 'tickets' && (
-            <TicketsView
-              sessionId={activeSessionId}
-              userRole={userRole}
-              tickets={tickets}
-              setTickets={setTickets}
-              ticketConfig={ticketConfig}
-              setTicketConfig={setTicketConfig}
-              prizes={prizes}
-              customization={customization}
-              onSyncTicketsToParticipants={handleSyncTicketsToParticipants}
-              onUpdateTicketParticipantStatus={handleUpdateTicketParticipantStatus}
-              onDeleteTicketParticipant={handleDeleteTicketParticipant}
-              onClearTicketParticipants={handleClearTicketParticipants}
-              onNextStep={() => setCurrentTab('participants')}
-            />
-          )}
+            {effectiveTab === 'tickets' && (
+              <TicketsView
+                sessionId={activeSessionId}
+                userRole={userRole}
+                tickets={tickets}
+                setTickets={setTickets}
+                ticketConfig={ticketConfig}
+                setTicketConfig={setTicketConfig}
+                prizes={prizes}
+                customization={customization}
+                onSyncTicketsToParticipants={handleSyncTicketsToParticipants}
+                onUpdateTicketParticipantStatus={handleUpdateTicketParticipantStatus}
+                onDeleteTicketParticipant={handleDeleteTicketParticipant}
+                onClearTicketParticipants={handleClearTicketParticipants}
+                onNextStep={() => setCurrentTab('participants')}
+              />
+            )}
 
-          {effectiveTab === 'participants' && (
-            <ParticipantsView
-              rawParticipants={rawParticipants}
-              setRawParticipants={setRawParticipants}
-              columns={columns}
-              setColumns={setColumns}
-              config={config}
-              setConfig={setConfig}
-              customization={customization}
-              onNextStep={() => setCurrentTab('prizes')}
-            />
-          )}
+            {effectiveTab === 'participants' && (
+              <ParticipantsView
+                rawParticipants={rawParticipants}
+                setRawParticipants={setRawParticipants}
+                columns={columns}
+                setColumns={setColumns}
+                config={config}
+                setConfig={setConfig}
+                customization={customization}
+                onNextStep={() => setCurrentTab('prizes')}
+              />
+            )}
 
-          {effectiveTab === 'prizes' && (
-            <PrizesView
-              prizes={prizes}
-              setPrizes={setPrizes}
-              winners={winners}
-              customization={customization}
-              onNextStep={() => setCurrentTab('raffle')}
-            />
-          )}
+            {effectiveTab === 'prizes' && (
+              <PrizesView
+                prizes={prizes}
+                setPrizes={setPrizes}
+                winners={winners}
+                customization={customization}
+                onNextStep={() => setCurrentTab('raffle')}
+              />
+            )}
 
-          {effectiveTab === 'raffle' && (
-            <RaffleView
-              participants={participants}
-              winners={winners}
-              setWinners={setWinners}
-              prizes={prizes}
-              config={config}
-              customization={customization}
-              sessionName={activeSession?.name}
-              setRawParticipants={setRawParticipants}
-              onGoToHistory={() => setCurrentTab('history')}
-              onLiveScreenUpdate={handleLiveScreenUpdate}
-              onOpenShareScreen={() => setIsShareScreenModalOpen(true)}
-              viewerCount={viewerCount}
-            />
-          )}
+            {effectiveTab === 'raffle' && (
+              <RaffleView
+                participants={participants}
+                winners={winners}
+                setWinners={setWinners}
+                prizes={prizes}
+                config={config}
+                customization={customization}
+                sessionName={activeSession?.name}
+                setRawParticipants={setRawParticipants}
+                onGoToHistory={() => setCurrentTab('history')}
+                onLiveScreenUpdate={handleLiveScreenUpdate}
+                onOpenShareScreen={() => setIsShareScreenModalOpen(true)}
+                viewerCount={viewerCount}
+              />
+            )}
 
-          {effectiveTab === 'history' && (
-            <HistoryView
-              winners={winners}
-              setWinners={setWinners}
-              config={config}
-              customization={customization}
-              rawParticipants={rawParticipants}
-              columns={columns}
-              setRawParticipants={setRawParticipants}
-            />
-          )}
+            {effectiveTab === 'history' && (
+              <HistoryView
+                winners={winners}
+                setWinners={setWinners}
+                config={config}
+                customization={customization}
+                rawParticipants={rawParticipants}
+                columns={columns}
+                setRawParticipants={setRawParticipants}
+              />
+            )}
 
-          {effectiveTab === 'admin-saas' && authUser && (
-            <AdminSaasView
-              currentUser={authUser}
-              customization={customization}
-              onTenantSwitched={() => {
-                setReloadNonce((n) => n + 1);
-                setCurrentTab('sessions');
-              }}
-            />
-          )}
+            {effectiveTab === 'admin-saas' && authUser && (
+              <AdminSaasView
+                currentUser={authUser}
+                customization={customization}
+                onTenantSwitched={() => {
+                  setReloadNonce((n) => n + 1);
+                  setCurrentTab('sessions');
+                }}
+              />
+            )}
 
-          {effectiveTab === 'settings' && (
-            <SettingsView
-              columns={columns}
-              config={config}
-              setConfig={setConfig}
-              customization={customization}
-              setCustomization={setCustomization}
-              userEmail={userEmail}
-              onResetAllData={handleResetAllData}
-            />
-          )}
+            {effectiveTab === 'settings' && (
+              <SettingsView
+                columns={columns}
+                config={config}
+                setConfig={setConfig}
+                customization={customization}
+                setCustomization={setCustomization}
+                userEmail={userEmail}
+                onResetAllData={handleResetAllData}
+              />
+            )}
+          </Suspense>
         </main>
       </div>
+
+      <MobileBottomNav
+        currentTab={effectiveTab}
+        setCurrentTab={setCurrentTab}
+        customization={customization}
+        userRole={userRole}
+        stats={{
+          ticketsCount: tickets.length,
+          participantsCount: rawParticipants.length,
+          prizesCount: prizes.length,
+        }}
+      />
 
       <ShareScreenModal
         isOpen={isShareScreenModalOpen}

@@ -1,14 +1,131 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: 'Baloo 2', 'Baloo', cursive, system-ui, -apple-system, sans-serif;
-  --default-font-family: 'Baloo 2', 'Baloo', cursive, system-ui, -apple-system, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', 'Baloo 2', system-ui, -apple-system, sans-serif;
+  --default-font-family: 'Plus Jakarta Sans', 'Baloo 2', system-ui, -apple-system, sans-serif;
+  --ease-ui-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-ui-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 :root {
-  font-family: 'Baloo 2', 'Baloo', cursive, system-ui, -apple-system, sans-serif;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --target-size: 36px;
+  font-family: 'Plus Jakarta Sans', 'Baloo 2', system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: rgba(242, 80, 25, 0.12);
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
+}
+
+@media (pointer: fine) {
+  html {
+    overscroll-behavior: none;
+  }
+}
+
+html {
+  scroll-padding-top: 4.5rem;
+  scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
 }
 
 body {
-  font-family: 'Baloo 2', 'Baloo', cursive, system-ui, -apple-system, sans-serif;
+  min-height: 100dvh;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Typographic polish */
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+p, li {
+  text-wrap: pretty;
+}
+
+:where(a, code) {
+  overflow-wrap: anywhere;
+}
+
+/* Touch & interaction responsiveness */
+button,
+a,
+select,
+input,
+textarea {
+  touch-action: manipulation;
+}
+
+button:not(:disabled) {
+  transition-property: transform, background-color, border-color, color, opacity, box-shadow;
+  transition-duration: 160ms;
+  transition-timing-function: var(--ease-out);
+}
+
+button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+/* Accessible visible focus indicators (never hide without replacement) */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #0f172a;
+  outline-offset: 2px;
+}
+
+/* Skip to main content link */
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  padding: 0.625rem 1rem;
+  border-radius: 0.75rem;
+  background: #0f172a;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.875rem;
+  transform: translateY(-200%);
+  transition: transform 150ms var(--ease-out);
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+/* Safe-area bottom padding utility */
+.safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+}
+
+/* Modal / drawer scroll containment */
+.overscroll-contain {
+  overscroll-behavior: contain;
+}
+
+@keyframes fadeScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* Respect reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
