@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import QRCode from 'qrcode';
 import { Ticket, TicketConfig } from '../types/ticket';
 
 export const CANVAS_WIDTH = 1800;
@@ -607,16 +608,62 @@ export async function renderTicketToCanvas(
     : '';
   drawStubField('TELÉFONO:', formattedTel, 360);
 
-  // 11. Disclaimer text at the bottom of the stub
+  // 11. Scannable QR verification badge + disclaimer at the bottom of the stub
+  const verifyCode = ticket.verificationCode || `SF-${ticket.formattedNumber}-PREVIEW`;
+  const verifyUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/verificar/${encodeURIComponent(verifyCode)}`
+      : `https://sorteo-boletos.duckdns.org/verificar/${encodeURIComponent(verifyCode)}`;
+
+  let qrImg: HTMLImageElement | null = null;
+  try {
+    const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
+      width: 220,
+      margin: 1,
+      color: { dark: '#0f172a', light: '#ffffff' },
+    });
+    qrImg = await new Promise<HTMLImageElement | null>((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = qrDataUrl;
+    });
+  } catch {
+    qrImg = null;
+  }
+
+  if (qrImg) {
+    const qrBoxSize = 114;
+    const qrX = stubLineRightX - qrBoxSize;
+    const qrY = 428;
+
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.roundRect(qrX - 6, qrY - 6, qrBoxSize + 12, qrBoxSize + 12, 12);
+    ctx.fill();
+    ctx.strokeStyle = isLight ? '#ffb700' : 'rgba(255, 183, 0, 0.7)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.drawImage(qrImg, qrX, qrY, qrBoxSize, qrBoxSize);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = isLight ? '#92400e' : '#fef08a';
+    ctx.font = "700 13px 'Space Mono', monospace";
+    ctx.fillText(verifyCode, stubLineRightX, qrY - 14);
+    ctx.restore();
+  }
+
   ctx.save();
-  ctx.textAlign = 'center';
+  ctx.textAlign = 'left';
   ctx.fillStyle = isLight ? '#6b7280' : '#94a3b8';
   ctx.font = "400 14px 'Plus Jakarta Sans', sans-serif";
-  const stubCenterX = (stubLeftX + stubLineRightX) / 2;
-
-  ctx.fillText('El sorte es exclusivo para pacientes que tuvieron servicios', stubCenterX, 495);
-  ctx.fillText('de atencion del 01 enero al 30 de diciembre 2026.', stubCenterX, 517);
-  ctx.fillText('Conserva tu boleto digitalpara participar en la rifa.', stubCenterX, 539);
+  ctx.fillText('Escanea el QR para verificar la autenticidad', stubLeftX, 466);
+  ctx.fillText('de tu boleto digital en línea.', stubLeftX, 488);
+  ctx.fillText('Conserva este boleto para participar en el sorteo.', stubLeftX, 514);
+  ctx.fillStyle = isLight ? '#92400e' : '#cbd5e1';
+  ctx.font = "600 12px 'Space Mono', monospace";
+  ctx.fillText(`CÓDIGO: ${verifyCode}`, stubLeftX, 540);
   ctx.restore();
 
   // Atomically copy completed offscreen buffer to visible canvas

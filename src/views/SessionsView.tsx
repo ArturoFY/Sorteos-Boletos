@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { RaffleSession, Participant, Prize, WinnerRecord, RaffleConfig, Customization } from '../types';
 import type { Ticket, TicketConfig } from '../types/ticket';
-import { FolderOpen, Plus, Save, Trash2, Calendar, Users, Gift, Trophy, Play } from 'lucide-react';
+import { FolderOpen, Plus, Save, Trash2, Calendar, Users, Gift, Trophy, Play, Download, Upload } from 'lucide-react';
 import { useNotification } from '../context/NotificationContext';
 
 interface SessionsViewProps {
@@ -39,11 +39,69 @@ export default function SessionsView({
   customization,
   onNextStep
 }: SessionsViewProps) {
-  const { success, warning, confirm } = useNotification();
+  const { success, warning, error, confirm } = useNotification();
   const [newSessionName, setNewSessionName] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const importCampaignInputRef = useRef<HTMLInputElement | null>(null);
 
   const activeSession = sessions.find(s => s.id === activeSessionId);
+
+  const handleExportCampaignJson = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      version: '2.1',
+      session: {
+        name: activeSession?.name || 'Campaña Exportada',
+        participants: currentData.participants,
+        columns: currentData.columns,
+        prizes: currentData.prizes,
+        winners: currentData.winners,
+        config: currentData.config,
+        tickets: currentData.tickets,
+        ticketConfig: currentData.ticketConfig,
+      },
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    const safeName = (activeSession?.name || 'campana').replace(/[^a-zA-Z0-9_-]/g, '_');
+    link.download = `Respaldo_Campana_${safeName}_${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    success('Respaldo completo de la campaña descargado en JSON.');
+  };
+
+  const handleImportCampaignJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const src = parsed?.session || parsed;
+      if (!src || typeof src !== 'object') {
+        throw new Error('Archivo JSON de campaña inválido.');
+      }
+      const imported: RaffleSession = {
+        id: `session-${Date.now()}`,
+        name: `${src.name || 'Campaña Importada'} (Importada)`,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        participants: Array.isArray(src.participants) ? src.participants : [],
+        columns: Array.isArray(src.columns) ? src.columns : [],
+        prizes: Array.isArray(src.prizes) ? src.prizes : [],
+        winners: Array.isArray(src.winners) ? src.winners : [],
+        config: src.config || currentData.config,
+        tickets: Array.isArray(src.tickets) ? src.tickets : [],
+        ticketConfig: src.ticketConfig || currentData.ticketConfig,
+      };
+      onSaveNewSession(imported);
+      success(`Campaña "${imported.name}" restaurada con ${imported.tickets?.length || 0} boletos.`);
+    } catch (err: any) {
+      error(err?.message || 'No se pudo leer el archivo JSON de campaña.');
+    }
+  };
 
   const handleSave = () => {
     if (!newSessionName.trim()) return;
@@ -126,16 +184,39 @@ export default function SessionsView({
       <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
         <div>
           <h2 className="text-3xl font-bold text-gray-800">Mis Sorteos</h2>
-          <p className="text-gray-500 mt-1">Guarda tu progreso o inicia un sorteo completamente nuevo.</p>
+          <p className="text-gray-500 mt-1">Guarda tu progreso, exporta/restaura campañas completas o inicia un sorteo nuevo.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <input
+            ref={importCampaignInputRef}
+            type="file"
+            accept=".json"
+            onChange={handleImportCampaignJson}
+            className="hidden"
+          />
+          <button
+            onClick={handleExportCampaignJson}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold transition-colors cursor-pointer"
+            title="Descargar respaldo completo JSON de esta campaña"
+          >
+            <Download className="w-4 h-4" />
+            <span>Exportar JSON</span>
+          </button>
+          <button
+            onClick={() => importCampaignInputRef.current?.click()}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold transition-colors cursor-pointer"
+            title="Restaurar una campaña desde archivo JSON"
+          >
+            <Upload className="w-4 h-4" />
+            <span>Importar JSON</span>
+          </button>
           {currentData.participants.length > 0 && onNextStep && (
             <button
               onClick={onNextStep}
               className="flex items-center gap-2 px-4 py-2 rounded-xl text-white font-medium transition-transform hover:scale-105 shadow-sm"
               style={{ backgroundColor: customization.primaryColor }}
             >
-              <span>Ver Participantes</span>
+              <span>Ver Boletos</span>
               <Play className="w-3.5 h-3.5 fill-white" />
             </button>
           )}

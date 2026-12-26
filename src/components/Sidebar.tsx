@@ -13,9 +13,11 @@ import {
   Sparkles,
   Trophy,
   Lock,
-  Ticket
+  Ticket,
+  Shield
 } from 'lucide-react';
 import { Customization } from '../types';
+import type { UserRole } from '../utils/auth';
 
 export interface TabItem {
   id: string;
@@ -32,6 +34,8 @@ interface SidebarProps {
   onRequestSettingsTab?: () => void;
   customization: Customization;
   userEmail?: string | null;
+  userRole?: UserRole;
+  tenantName?: string;
   onLogout?: () => void;
   isCollapsed: boolean;
   setIsCollapsed: (collapsed: boolean | ((prev: boolean) => boolean)) => void;
@@ -51,6 +55,8 @@ export default function Sidebar({
   onRequestSettingsTab,
   customization,
   userEmail,
+  userRole = 'admin',
+  tenantName = 'Vida C Plus',
   onLogout,
   isCollapsed,
   setIsCollapsed,
@@ -58,7 +64,7 @@ export default function Sidebar({
   setIsMobileOpen,
   stats
 }: SidebarProps) {
-  const tabs: TabItem[] = [
+  const allTabs: TabItem[] = [
     { 
       id: 'sessions', 
       label: 'Mis Sorteos', 
@@ -100,6 +106,12 @@ export default function Sidebar({
       badgeCount: stats?.winnersCount
     },
     { 
+      id: 'admin-saas', 
+      label: userRole === 'superadmin' ? 'SaaS & Equipo' : 'Equipo & Backups', 
+      shortLabel: 'Equipo',
+      icon: Shield 
+    },
+    { 
       id: 'settings', 
       label: 'Configuración', 
       shortLabel: 'Ajustes',
@@ -107,6 +119,8 @@ export default function Sidebar({
       requiresAuth: true
     },
   ];
+
+  const tabs = userRole === 'operator' ? allTabs.filter((t) => t.id === 'tickets') : allTabs;
 
   const handleSelectTab = (tabId: string) => {
     if (tabId === 'settings' && onRequestSettingsTab) {
@@ -157,10 +171,10 @@ export default function Sidebar({
             {!isCollapsed && (
               <div className="truncate">
                 <h1 className="font-bold text-slate-900 text-sm tracking-tight leading-tight truncate">
-                  Vida C Plus
+                  {tenantName}
                 </h1>
                 <p className="text-[11px] font-medium text-slate-500 tracking-wide uppercase">
-                  Sorteos Oficiales
+                  {userRole === 'operator' ? 'Modo Vendedor' : 'Sorteos Oficiales'}
                 </p>
               </div>
             )}

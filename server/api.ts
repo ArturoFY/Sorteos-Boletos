@@ -1,21 +1,33 @@
+import crypto from 'crypto';
 import { Router } from 'express';
-import { db } from './db.ts';
+import { db, generateVerificationCode } from './db.ts';
 import {
   AuthenticatedRequest,
+  checkLoginRateLimit,
+  clearLoginFailures,
   clearSessionCookie,
   createSession,
   deleteSessionByToken,
-  getAuthenticatedEmail,
+  getAuthContext,
+  getClientIp,
+  hashPassword,
   parseCookies,
+  recordLoginAudit,
+  recordLoginFailure,
   requireAuth,
+  requireRole,
   SESSION_COOKIE_NAME,
   setSessionCookie,
+  updateSessionActiveTenant,
   updateUserPassword,
+  UserRole,
   verifyUserCredentials,
 } from './auth.ts';
+import { getBackupFilePath, listBackups, runDatabaseBackup } from './backup.ts';
 
 interface RaffleSessionRow {
   id: string;
+  tenant_id: string;
   name: string;
   created_at: string;
   updated_at: string;
@@ -28,6 +40,21 @@ interface RaffleSessionRow {
   ticket_config_json: string;
 }
 
+interface TicketRow {
+  id: string;
+  tenant_id: string;
+  session_id: string;
+  ticket_number: number;
+  formatted_number: string;
+  verification_code: string;
+  nombre: string;
+  telefono: string;
+  country_code: string;
+  status: 'issued' | 'delivered' | 'pending';
+  created_by: string | null;
+  created_at: string;
+}
+
 function safeParseJson<T>(raw: string | null | undefined, fallback: T): T {
   if (!raw) return fallback;
   try {
@@ -37,9 +64,41 @@ function safeParseJson<T>(raw: string | null | undefined, fallback: T): T {
   }
 }
 
-function rowToSession(row: RaffleSessionRow) {
+function ticketRowToDto(row: TicketRow) {
   return {
     id: row.id,
+    ticketNumber: row.ticket_number,
+    formattedNumber: row.formatted_number,
+    verificationCode: row.verification_code,
+    nombre: row.nombre,
+    telefono: row.telefono,
+    countryCode: row.country_code,
+    status: row.status,
+    createdBy: row.created_by || undefined,
+    createdAt: row.created_at,
+  };
+}
+
+function getSessionTickets(sessionId: string) {
+  const rows = db
+    .prepare('SELECT * FROM tickets WHERE session_id = ? ORDER BY ticket_number DESC')
+    .all(sessionId) as unknown as TicketRow[];
+  return rows.map(ticketRowToDto);
+}
+
+function rowToSession(row: RaffleSessionRow) {
+  const tickets = getSessionTickets(row.id);
+  const ticketConfig = safeParseJson<Record<string, any> | null>(row.ticket_config_json, null);
+
+  // Keep nextNumber synced with relational tickets max
+  const maxNum = tickets.reduce((m, t) => Math.max(m, t.ticketNumber), 0);
+  if (ticketConfig && typeof ticketConfig === 'object') {
+    ticketConfig.nextNumber = Math.max(Number(ticketConfig.nextNumber) || 1, maxNum + 1);
+  }
+
+  return {
+    id: row.id,
+    tenantId: row.tenant_id,
     name: row.name,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -53,32 +112,71 @@ function rowToSession(row: RaffleSessionRow) {
       seed: '',
       winningAttempt: 1,
     }),
-    tickets: safeParseJson(row.tickets_json, []),
-    ticketConfig: safeParseJson(row.ticket_config_json, null),
+    tickets,
+    ticketConfig,
   };
 }
 
-function getSetting<T>(key: string, fallback: T): T {
+function getTenantSetting<T>(tenantId: string, key: string, fallback: T): T {
   const row = db
-    .prepare('SELECT value_json FROM app_settings WHERE key = ?')
-    .get(key) as { value_json: string } | undefined;
+    .prepare('SELECT value_json FROM tenant_settings WHERE tenant_id = ? AND key = ?')
+    .get(tenantId, key) as { value_json: string } | undefined;
   if (!row) return fallback;
   return safeParseJson(row.value_json, fallback);
 }
 
-function setSetting(key: string, value: unknown): void {
+function setTenantSetting(tenantId: string, key: string, value: unknown): void {
   const now = new Date().toISOString();
   db.prepare(
-    `INSERT INTO app_settings (key, value_json, updated_at)
-     VALUES (?, ?, ?)
-     ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`
-  ).run(key, JSON.stringify(value), now);
+    `INSERT INTO tenant_settings (tenant_id, key, value_json, updated_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(tenant_id, key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`
+  ).run(tenantId, key, JSON.stringify(value), now);
+}
+
+function maskPersonName(fullName: string): string {
+  return fullName
+    .trim()
+    .split(/\s+/)
+    .map((part) => {
+      if (part.length <= 2) return `${part[0] || ''}*`;
+      return `${part.slice(0, 2)}${'*'.repeat(Math.min(5, part.length - 2))}`;
+    })
+    .join(' ');
+}
+
+function buildParticipantFromTicket(
+  ticket: {
+    id: string;
+    formattedNumber: string;
+    verificationCode: string;
+    nombre: string;
+    telefono: string;
+    countryCode: string;
+    status: string;
+    createdAt: string;
+  },
+  prefix: string
+) {
+  const fullPhone = ticket.telefono
+    ? `${ticket.countryCode ? ticket.countryCode + ' ' : ''}${ticket.telefono}`.trim()
+    : '';
+  return {
+    _id: ticket.id,
+    _ticketId: ticket.id,
+    'N° Boleto': `${prefix}${ticket.formattedNumber}`,
+    Nombre: ticket.nombre,
+    Teléfono: fullPhone,
+    Estado: ticket.status === 'delivered' ? 'Enviado por WhatsApp' : 'Emitido',
+    Fecha: new Date(ticket.createdAt).toLocaleString('es-PE'),
+    Código: ticket.verificationCode,
+  };
 }
 
 export function createApiRouter(): Router {
   const router = Router();
 
-  // Healthcheck for Docker & monitoring
+  // --- Healthcheck ---
   router.get('/health', (_req, res) => {
     try {
       db.prepare('SELECT 1').get();
@@ -88,35 +186,125 @@ export function createApiRouter(): Router {
     }
   });
 
-  // --- Auth Routes ---
-  router.get('/auth/me', (req, res) => {
-    const email = getAuthenticatedEmail(req);
-    if (!email) {
-      res.json({ authenticated: false, email: null });
+  // --- Public Ticket QR Verification (no login required, masked PII) ---
+  router.get('/public/verify/:code', (req, res) => {
+    const code = String(req.params.code || '').trim().toUpperCase();
+    if (!code || code.length < 4 || code.length > 40) {
+      res.status(400).json({ valid: false, error: 'Código de verificación inválido.' });
       return;
     }
-    res.json({ authenticated: true, email });
+
+    const row = db
+      .prepare(
+        `SELECT t.*, s.name as session_name, s.ticket_config_json, s.winners_json, tn.name as tenant_name
+         FROM tickets t
+         JOIN raffle_sessions s ON s.id = t.session_id
+         LEFT JOIN tenants tn ON tn.id = t.tenant_id
+         WHERE UPPER(t.verification_code) = ?`
+      )
+      .get(code) as unknown as
+      | (TicketRow & {
+          session_name: string;
+          ticket_config_json: string;
+          winners_json: string;
+          tenant_name: string | null;
+        })
+      | undefined;
+
+    if (!row) {
+      res.status(404).json({ valid: false, error: 'Boleto no encontrado o anulado.' });
+      return;
+    }
+
+    const ticketConfig = safeParseJson<Record<string, any>>(row.ticket_config_json, {});
+    const winners = safeParseJson<any[]>(row.winners_json, []);
+    const winnerMatch = winners.find(
+      (w) => w?.participant?._id === row.id || w?.participant?._ticketId === row.id
+    );
+
+    res.json({
+      valid: true,
+      verificationCode: row.verification_code,
+      ticketNumber: row.ticket_number,
+      formattedNumber: row.formatted_number,
+      numberPrefix: ticketConfig.numberPrefix || '№ ',
+      maskedName: maskPersonName(row.nombre),
+      status: row.status,
+      createdAt: row.created_at,
+      sessionName: row.session_name,
+      companyName: ticketConfig.companyName || row.tenant_name || 'Sorteo Oficial',
+      eventTitle: ticketConfig.eventTitle || row.session_name,
+      eventDate: ticketConfig.eventDate || '',
+      eventTime: ticketConfig.eventTime || '',
+      isWinner: Boolean(winnerMatch),
+      prizeName: winnerMatch?.prize?.name || null,
+    });
+  });
+
+  // --- Auth Routes ---
+  router.get('/auth/me', (req, res) => {
+    const ctx = getAuthContext(req);
+    if (!ctx) {
+      res.json({ authenticated: false, user: null, email: null });
+      return;
+    }
+    res.json({
+      authenticated: true,
+      email: ctx.email,
+      user: ctx,
+    });
   });
 
   router.post('/auth/login', (req, res) => {
-    const email = typeof req.body?.email === 'string' ? req.body.email : '';
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
     const remember = Boolean(req.body?.remember);
+    const ip = getClientIp(req);
 
-    if (!email.trim() || !password) {
+    if (!email || !password) {
       res.status(400).json({ error: 'Correo y contraseña requeridos.' });
       return;
     }
 
-    const verifiedEmail = verifyUserCredentials(email, password);
-    if (!verifiedEmail) {
-      res.status(401).json({ error: 'Credenciales inválidas. Verifica tu correo y contraseña.' });
+    const limit = checkLoginRateLimit(ip, email);
+    if (!limit.allowed) {
+      recordLoginAudit(email, null, ip, false, 'rate_limited');
+      res.status(429).json({
+        error: `Demasiados intentos fallidos. Intenta nuevamente en ${limit.retryAfterMinutes} minuto(s).`,
+      });
       return;
     }
 
-    const { token, maxAgeMs } = createSession(verifiedEmail, remember);
+    const verified = verifyUserCredentials(email, password);
+    if (!verified) {
+      recordLoginFailure(ip, email);
+      recordLoginAudit(email, null, ip, false, 'invalid_credentials');
+      res.status(401).json({ error: 'Credenciales inválidas o cuenta desactivada.' });
+      return;
+    }
+
+    clearLoginFailures(ip, email);
+    recordLoginAudit(verified.email, verified.tenantId, ip, true, 'login_success');
+
+    const { token, maxAgeMs } = createSession(verified.email, verified.tenantId, remember);
     setSessionCookie(req, res, token, maxAgeMs);
-    res.json({ ok: true, email: verifiedEmail });
+
+    const tenantRow = db
+      .prepare('SELECT name FROM tenants WHERE id = ?')
+      .get(verified.tenantId) as { name: string } | undefined;
+
+    res.json({
+      ok: true,
+      email: verified.email,
+      user: {
+        email: verified.email,
+        name: verified.name,
+        role: verified.role,
+        tenantId: verified.tenantId,
+        activeTenantId: verified.tenantId,
+        tenantName: tenantRow?.name || 'Vida C Plus',
+      },
+    });
   });
 
   router.post('/auth/logout', (req, res) => {
@@ -150,74 +338,118 @@ export function createApiRouter(): Router {
     res.json({ ok: true });
   });
 
-  // --- App State Bootstrap ---
-  router.get('/state', requireAuth, (_req, res) => {
+  // --- App State Bootstrap (Tenant-scoped) ---
+  router.get('/state', requireAuth, (req: AuthenticatedRequest, res) => {
+    const tenantId = req.tenantId!;
     const rows = db
-      .prepare('SELECT * FROM raffle_sessions ORDER BY updated_at DESC')
-      .all() as unknown as RaffleSessionRow[];
+      .prepare('SELECT * FROM raffle_sessions WHERE tenant_id = ? ORDER BY updated_at DESC')
+      .all(tenantId) as unknown as RaffleSessionRow[];
 
     const sessions = rows.map(rowToSession);
-    const activeSessionId = getSetting<string | null>('active_session_id', null);
-    const customization = getSetting('customization', null);
+    const activeSessionId = getTenantSetting<string | null>(tenantId, 'active_session_id', null);
+    const customization = getTenantSetting(tenantId, 'customization', null);
 
     res.json({
       sessions,
       activeSessionId,
       customization,
+      user: req.authUser,
     });
   });
 
-  // --- Raffle Sessions CRUD ---
-  router.post('/sessions', requireAuth, (req, res) => {
+  // --- Raffle Sessions CRUD (Tenant-scoped) ---
+  router.post('/sessions', requireAuth, requireRole('superadmin', 'admin'), (req: AuthenticatedRequest, res) => {
+    const tenantId = req.tenantId!;
     const body = req.body || {};
-    const id = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : Date.now().toString();
+    const id = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : `session-${Date.now()}`;
     const name = typeof body.name === 'string' && body.name.trim() ? body.name.trim() : 'Sorteo sin nombre';
     const now = new Date().toISOString();
     const createdAt = typeof body.createdAt === 'string' ? body.createdAt : now;
     const updatedAt = now;
+    const incomingTickets = Array.isArray(body.tickets) ? body.tickets : [];
 
-    db.prepare(
-      `INSERT INTO raffle_sessions (
-        id, name, created_at, updated_at,
-        participants_json, columns_json, prizes_json, winners_json,
-        config_json, tickets_json, ticket_config_json
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET
-        name = excluded.name,
-        updated_at = excluded.updated_at,
-        participants_json = excluded.participants_json,
-        columns_json = excluded.columns_json,
-        prizes_json = excluded.prizes_json,
-        winners_json = excluded.winners_json,
-        config_json = excluded.config_json,
-        tickets_json = excluded.tickets_json,
-        ticket_config_json = excluded.ticket_config_json`
-    ).run(
-      id,
-      name,
-      createdAt,
-      updatedAt,
-      JSON.stringify(Array.isArray(body.participants) ? body.participants : []),
-      JSON.stringify(Array.isArray(body.columns) ? body.columns : []),
-      JSON.stringify(Array.isArray(body.prizes) ? body.prizes : []),
-      JSON.stringify(Array.isArray(body.winners) ? body.winners : []),
-      JSON.stringify(body.config || {}),
-      JSON.stringify(Array.isArray(body.tickets) ? body.tickets : []),
-      JSON.stringify(body.ticketConfig || null)
-    );
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare(
+        `INSERT INTO raffle_sessions (
+          id, tenant_id, name, created_at, updated_at,
+          participants_json, columns_json, prizes_json, winners_json,
+          config_json, tickets_json, ticket_config_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          name = excluded.name,
+          updated_at = excluded.updated_at,
+          participants_json = excluded.participants_json,
+          columns_json = excluded.columns_json,
+          prizes_json = excluded.prizes_json,
+          winners_json = excluded.winners_json,
+          config_json = excluded.config_json,
+          ticket_config_json = excluded.ticket_config_json`
+      ).run(
+        id,
+        tenantId,
+        name,
+        createdAt,
+        updatedAt,
+        JSON.stringify(Array.isArray(body.participants) ? body.participants : []),
+        JSON.stringify(Array.isArray(body.columns) ? body.columns : []),
+        JSON.stringify(Array.isArray(body.prizes) ? body.prizes : []),
+        JSON.stringify(Array.isArray(body.winners) ? body.winners : []),
+        JSON.stringify(body.config || {}),
+        '[]',
+        JSON.stringify(body.ticketConfig || null)
+      );
+
+      if (incomingTickets.length > 0) {
+        const insertT = db.prepare(
+          `INSERT OR IGNORE INTO tickets (
+            id, tenant_id, session_id, ticket_number, formatted_number,
+            verification_code, nombre, telefono, country_code, status, created_by, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        );
+        for (const t of incomingTickets) {
+          const num = Number(t.ticketNumber) || 0;
+          if (num <= 0) continue;
+          const formatted = String(t.formattedNumber || String(num).padStart(4, '0'));
+          const code =
+            typeof t.verificationCode === 'string' && t.verificationCode.trim()
+              ? t.verificationCode.trim()
+              : generateVerificationCode(num);
+          insertT.run(
+            String(t.id || `ticket-${Date.now()}-${num}-${crypto.randomBytes(2).toString('hex')}`),
+            tenantId,
+            id,
+            num,
+            formatted,
+            code,
+            String(t.nombre || 'Participante'),
+            String(t.telefono || ''),
+            String(t.countryCode || '+51'),
+            t.status === 'delivered' ? 'delivered' : 'issued',
+            req.userEmail || null,
+            String(t.createdAt || now)
+          );
+        }
+      }
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
 
     const saved = db
-      .prepare('SELECT * FROM raffle_sessions WHERE id = ?')
-      .get(id) as unknown as RaffleSessionRow;
+      .prepare('SELECT * FROM raffle_sessions WHERE id = ? AND tenant_id = ?')
+      .get(id, tenantId) as unknown as RaffleSessionRow;
 
     res.status(201).json({ session: rowToSession(saved) });
   });
 
-  router.put('/sessions/:id', requireAuth, (req, res) => {
+  router.put('/sessions/:id', requireAuth, requireRole('superadmin', 'admin'), (req: AuthenticatedRequest, res) => {
+    const tenantId = req.tenantId!;
     const id = req.params.id;
     const existing = db
-      .prepare('SELECT * FROM raffle_sessions WHERE id = ?')
-      .get(id) as unknown as RaffleSessionRow | undefined;
+      .prepare('SELECT * FROM raffle_sessions WHERE id = ? AND tenant_id = ?')
+      .get(id, tenantId) as unknown as RaffleSessionRow | undefined;
 
     if (!existing) {
       res.status(404).json({ error: 'Sesión no encontrada.' });
@@ -238,8 +470,6 @@ export function createApiRouter(): Router {
       body.winners !== undefined ? JSON.stringify(body.winners) : existing.winners_json;
     const configJson =
       body.config !== undefined ? JSON.stringify(body.config) : existing.config_json;
-    const ticketsJson =
-      body.tickets !== undefined ? JSON.stringify(body.tickets) : existing.tickets_json;
     const ticketConfigJson =
       body.ticketConfig !== undefined ? JSON.stringify(body.ticketConfig) : existing.ticket_config_json;
 
@@ -252,9 +482,8 @@ export function createApiRouter(): Router {
         prizes_json = ?,
         winners_json = ?,
         config_json = ?,
-        tickets_json = ?,
         ticket_config_json = ?
-      WHERE id = ?`
+      WHERE id = ? AND tenant_id = ?`
     ).run(
       name,
       now,
@@ -263,55 +492,698 @@ export function createApiRouter(): Router {
       prizesJson,
       winnersJson,
       configJson,
-      ticketsJson,
       ticketConfigJson,
-      id
+      id,
+      tenantId
     );
 
     const updated = db
-      .prepare('SELECT * FROM raffle_sessions WHERE id = ?')
-      .get(id) as unknown as RaffleSessionRow;
+      .prepare('SELECT * FROM raffle_sessions WHERE id = ? AND tenant_id = ?')
+      .get(id, tenantId) as unknown as RaffleSessionRow;
 
     res.json({ session: rowToSession(updated) });
   });
 
-  router.delete('/sessions/:id', requireAuth, (req, res) => {
+  router.delete('/sessions/:id', requireAuth, requireRole('superadmin', 'admin'), (req: AuthenticatedRequest, res) => {
+    const tenantId = req.tenantId!;
     const id = req.params.id;
-    db.prepare('DELETE FROM raffle_sessions WHERE id = ?').run(id);
-    const activeId = getSetting<string | null>('active_session_id', null);
+    db.prepare('DELETE FROM raffle_sessions WHERE id = ? AND tenant_id = ?').run(id, tenantId);
+    const activeId = getTenantSetting<string | null>(tenantId, 'active_session_id', null);
     if (activeId === id) {
-      setSetting('active_session_id', null);
+      setTenantSetting(tenantId, 'active_session_id', null);
     }
     res.json({ ok: true });
   });
 
-  // --- Settings Routes ---
-  router.put('/settings/active-session', requireAuth, (req, res) => {
+  // --- Atomic Relational Tickets API (Operators + Admins + Superadmins) ---
+  router.post('/sessions/:id/tickets', requireAuth, (req: AuthenticatedRequest, res) => {
+    const tenantId = req.tenantId!;
+    const sessionId = req.params.id;
+    const body = req.body || {};
+
+    const nombre = typeof body.nombre === 'string' ? body.nombre.trim() : '';
+    const telefono = typeof body.telefono === 'string' ? body.telefono.trim() : '';
+    const countryCode = typeof body.countryCode === 'string' ? body.countryCode.trim() || '+51' : '+51';
+    const status: 'issued' | 'delivered' = body.status === 'delivered' ? 'delivered' : 'issued';
+    const requestedNumber = Number(body.requestedNumber) || null;
+
+    if (!nombre) {
+      res.status(400).json({ error: 'El nombre del participante es obligatorio.' });
+      return;
+    }
+
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const session = db
+        .prepare('SELECT * FROM raffle_sessions WHERE id = ? AND tenant_id = ?')
+        .get(sessionId, tenantId) as unknown as RaffleSessionRow | undefined;
+
+      if (!session) {
+        db.exec('ROLLBACK');
+        res.status(404).json({ error: 'Sesión no encontrada.' });
+        return;
+      }
+
+      const ticketConfig = safeParseJson<Record<string, any>>(session.ticket_config_json, {});
+      const padding = Number(ticketConfig.numberPadding) || 4;
+      const prefix = typeof ticketConfig.numberPrefix === 'string' ? ticketConfig.numberPrefix : '№ ';
+
+      const maxRow = db
+        .prepare('SELECT COALESCE(MAX(ticket_number), 0) as maxNum FROM tickets WHERE session_id = ?')
+        .get(sessionId) as { maxNum: number };
+
+      let assignedNumber = Math.max(maxRow.maxNum + 1, Number(ticketConfig.nextNumber) || 1);
+      if (requestedNumber && requestedNumber > 0) {
+        const collision = db
+          .prepare('SELECT id FROM tickets WHERE session_id = ? AND ticket_number = ?')
+          .get(sessionId, requestedNumber);
+        if (!collision) {
+          assignedNumber = requestedNumber;
+        }
+      }
+
+      const formattedNumber = String(assignedNumber).padStart(padding, '0');
+      const verificationCode = generateVerificationCode(assignedNumber);
+      const id = `ticket-${Date.now()}-${assignedNumber}-${crypto.randomBytes(2).toString('hex')}`;
+      const now = new Date().toISOString();
+
+      db.prepare(
+        `INSERT INTO tickets (
+          id, tenant_id, session_id, ticket_number, formatted_number,
+          verification_code, nombre, telefono, country_code, status, created_by, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        id,
+        tenantId,
+        sessionId,
+        assignedNumber,
+        formattedNumber,
+        verificationCode,
+        nombre,
+        telefono,
+        countryCode,
+        status,
+        req.userEmail || null,
+        now
+      );
+
+      // Atomically sync participant + columns + nextNumber in raffle_sessions
+      const participants = safeParseJson<any[]>(session.participants_json, []);
+      const columns = safeParseJson<string[]>(session.columns_json, []);
+      const newParticipant = buildParticipantFromTicket(
+        { id, formattedNumber, verificationCode, nombre, telefono, countryCode, status, createdAt: now },
+        prefix
+      );
+      participants.unshift(newParticipant);
+
+      for (const col of ['N° Boleto', 'Nombre', 'Teléfono', 'Estado', 'Fecha', 'Código']) {
+        if (!columns.includes(col)) columns.push(col);
+      }
+
+      const nextNumber = Math.max(assignedNumber + 1, maxRow.maxNum + 1);
+      ticketConfig.nextNumber = nextNumber;
+
+      db.prepare(
+        `UPDATE raffle_sessions
+         SET participants_json = ?, columns_json = ?, ticket_config_json = ?, updated_at = ?
+         WHERE id = ? AND tenant_id = ?`
+      ).run(
+        JSON.stringify(participants),
+        JSON.stringify(columns),
+        JSON.stringify(ticketConfig),
+        now,
+        sessionId,
+        tenantId
+      );
+
+      db.exec('COMMIT');
+
+      const created = db.prepare('SELECT * FROM tickets WHERE id = ?').get(id) as unknown as TicketRow;
+      res.status(201).json({
+        ticket: ticketRowToDto(created),
+        participant: newParticipant,
+        nextNumber,
+      });
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  });
+
+  router.post('/sessions/:id/tickets/batch', requireAuth, (req: AuthenticatedRequest, res) => {
+    const tenantId = req.tenantId!;
+    const sessionId = req.params.id;
+    const items = Array.isArray(req.body?.tickets) ? req.body.tickets : [];
+
+    if (items.length === 0) {
+      res.status(400).json({ error: 'No se recibieron boletos para emitir.' });
+      return;
+    }
+
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const session = db
+        .prepare('SELECT * FROM raffle_sessions WHERE id = ? AND tenant_id = ?')
+        .get(sessionId, tenantId) as unknown as RaffleSessionRow | undefined;
+
+      if (!session) {
+        db.exec('ROLLBACK');
+        res.status(404).json({ error: 'Sesión no encontrada.' });
+        return;
+      }
+
+      const ticketConfig = safeParseJson<Record<string, any>>(session.ticket_config_json, {});
+      const padding = Number(ticketConfig.numberPadding) || 4;
+      const prefix = typeof ticketConfig.numberPrefix === 'string' ? ticketConfig.numberPrefix : '№ ';
+      const participants = safeParseJson<any[]>(session.participants_json, []);
+      const columns = safeParseJson<string[]>(session.columns_json, []);
+
+      const existingRows = db
+        .prepare('SELECT ticket_number FROM tickets WHERE session_id = ?')
+        .all(sessionId) as unknown as { ticket_number: number }[];
+      const usedNumbers = new Set(existingRows.map((r) => r.ticket_number));
+      let maxNum = existingRows.reduce((m, r) => Math.max(m, r.ticket_number), 0);
+      let cursor = Math.max(maxNum + 1, Number(ticketConfig.nextNumber) || 1);
+
+      const insertStmt = db.prepare(
+        `INSERT INTO tickets (
+          id, tenant_id, session_id, ticket_number, formatted_number,
+          verification_code, nombre, telefono, country_code, status, created_by, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      );
+
+      const createdTickets: ReturnType<typeof ticketRowToDto>[] = [];
+      const createdParticipants: any[] = [];
+      let skippedDuplicates = 0;
+      const now = new Date().toISOString();
+
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i] || {};
+        const nombre = typeof item.nombre === 'string' ? item.nombre.trim() : '';
+        if (!nombre) continue;
+
+        let ticketNumber: number;
+        const requested = Number(item.ticketNumber) || 0;
+        if (requested > 0) {
+          if (usedNumbers.has(requested)) {
+            skippedDuplicates++;
+            continue;
+          }
+          ticketNumber = requested;
+        } else {
+          while (usedNumbers.has(cursor)) cursor++;
+          ticketNumber = cursor++;
+        }
+
+        usedNumbers.add(ticketNumber);
+        if (ticketNumber > maxNum) maxNum = ticketNumber;
+
+        const formattedNumber = String(ticketNumber).padStart(padding, '0');
+        const verificationCode =
+          typeof item.verificationCode === 'string' && item.verificationCode.trim()
+            ? item.verificationCode.trim()
+            : generateVerificationCode(ticketNumber);
+        const id = `ticket-${Date.now()}-${ticketNumber}-${crypto.randomBytes(2).toString('hex')}`;
+        const telefono = typeof item.telefono === 'string' ? item.telefono.trim() : '';
+        const countryCode = typeof item.countryCode === 'string' ? item.countryCode.trim() || '+51' : '+51';
+        const status: 'issued' | 'delivered' = item.status === 'delivered' ? 'delivered' : 'issued';
+        const createdAt = typeof item.createdAt === 'string' ? item.createdAt : now;
+
+        insertStmt.run(
+          id,
+          tenantId,
+          sessionId,
+          ticketNumber,
+          formattedNumber,
+          verificationCode,
+          nombre,
+          telefono,
+          countryCode,
+          status,
+          req.userEmail || null,
+          createdAt
+        );
+
+        const dto = {
+          id,
+          ticketNumber,
+          formattedNumber,
+          verificationCode,
+          nombre,
+          telefono,
+          countryCode,
+          status,
+          createdBy: req.userEmail || undefined,
+          createdAt,
+        };
+        createdTickets.push(dto);
+        createdParticipants.push(buildParticipantFromTicket(dto, prefix));
+      }
+
+      const nextNumber = Math.max(maxNum + 1, cursor);
+      ticketConfig.nextNumber = nextNumber;
+
+      const updatedParticipants = [...createdParticipants, ...participants];
+      for (const col of ['N° Boleto', 'Nombre', 'Teléfono', 'Estado', 'Fecha', 'Código']) {
+        if (!columns.includes(col)) columns.push(col);
+      }
+
+      db.prepare(
+        `UPDATE raffle_sessions
+         SET participants_json = ?, columns_json = ?, ticket_config_json = ?, updated_at = ?
+         WHERE id = ? AND tenant_id = ?`
+      ).run(
+        JSON.stringify(updatedParticipants),
+        JSON.stringify(columns),
+        JSON.stringify(ticketConfig),
+        now,
+        sessionId,
+        tenantId
+      );
+
+      db.exec('COMMIT');
+
+      res.status(201).json({
+        importedTickets: createdTickets.sort((a, b) => b.ticketNumber - a.ticketNumber),
+        participants: createdParticipants,
+        skippedDuplicates,
+        nextNumber,
+      });
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  });
+
+  router.patch('/sessions/:id/tickets/:ticketId', requireAuth, (req: AuthenticatedRequest, res) => {
+    const tenantId = req.tenantId!;
+    const { id: sessionId, ticketId } = req.params;
+    const status: 'issued' | 'delivered' = req.body?.status === 'delivered' ? 'delivered' : 'issued';
+
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const session = db
+        .prepare('SELECT participants_json FROM raffle_sessions WHERE id = ? AND tenant_id = ?')
+        .get(sessionId, tenantId) as { participants_json: string } | undefined;
+
+      if (!session) {
+        db.exec('ROLLBACK');
+        res.status(404).json({ error: 'Sesión no encontrada.' });
+        return;
+      }
+
+      db.prepare('UPDATE tickets SET status = ? WHERE id = ? AND session_id = ? AND tenant_id = ?').run(
+        status,
+        ticketId,
+        sessionId,
+        tenantId
+      );
+
+      const participants = safeParseJson<any[]>(session.participants_json, []).map((p) =>
+        p._ticketId === ticketId || p._id === ticketId
+          ? { ...p, Estado: status === 'delivered' ? 'Enviado por WhatsApp' : 'Emitido' }
+          : p
+      );
+
+      db.prepare('UPDATE raffle_sessions SET participants_json = ?, updated_at = ? WHERE id = ? AND tenant_id = ?').run(
+        JSON.stringify(participants),
+        new Date().toISOString(),
+        sessionId,
+        tenantId
+      );
+
+      db.exec('COMMIT');
+      res.json({ ok: true, status });
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  });
+
+  router.delete('/sessions/:id/tickets/:ticketId', requireAuth, (req: AuthenticatedRequest, res) => {
+    const tenantId = req.tenantId!;
+    const { id: sessionId, ticketId } = req.params;
+
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const session = db
+        .prepare('SELECT participants_json FROM raffle_sessions WHERE id = ? AND tenant_id = ?')
+        .get(sessionId, tenantId) as { participants_json: string } | undefined;
+
+      if (!session) {
+        db.exec('ROLLBACK');
+        res.status(404).json({ error: 'Sesión no encontrada.' });
+        return;
+      }
+
+      db.prepare('DELETE FROM tickets WHERE id = ? AND session_id = ? AND tenant_id = ?').run(
+        ticketId,
+        sessionId,
+        tenantId
+      );
+
+      const participants = safeParseJson<any[]>(session.participants_json, []).filter(
+        (p) => p._ticketId !== ticketId && p._id !== ticketId
+      );
+
+      db.prepare('UPDATE raffle_sessions SET participants_json = ?, updated_at = ? WHERE id = ? AND tenant_id = ?').run(
+        JSON.stringify(participants),
+        new Date().toISOString(),
+        sessionId,
+        tenantId
+      );
+
+      db.exec('COMMIT');
+      res.json({ ok: true });
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  });
+
+  router.delete('/sessions/:id/tickets', requireAuth, requireRole('superadmin', 'admin'), (req: AuthenticatedRequest, res) => {
+    const tenantId = req.tenantId!;
+    const sessionId = req.params.id;
+
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const session = db
+        .prepare('SELECT participants_json, ticket_config_json FROM raffle_sessions WHERE id = ? AND tenant_id = ?')
+        .get(sessionId, tenantId) as { participants_json: string; ticket_config_json: string } | undefined;
+
+      if (!session) {
+        db.exec('ROLLBACK');
+        res.status(404).json({ error: 'Sesión no encontrada.' });
+        return;
+      }
+
+      db.prepare('DELETE FROM tickets WHERE session_id = ? AND tenant_id = ?').run(sessionId, tenantId);
+      const participants = safeParseJson<any[]>(session.participants_json, []).filter((p) => !p._ticketId);
+      const ticketConfig = safeParseJson<Record<string, any>>(session.ticket_config_json, {});
+      ticketConfig.nextNumber = 1;
+
+      db.prepare(
+        'UPDATE raffle_sessions SET participants_json = ?, ticket_config_json = ?, updated_at = ? WHERE id = ? AND tenant_id = ?'
+      ).run(JSON.stringify(participants), JSON.stringify(ticketConfig), new Date().toISOString(), sessionId, tenantId);
+
+      db.exec('COMMIT');
+      res.json({ ok: true });
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  });
+
+  // --- Tenant Settings ---
+  router.put('/settings/active-session', requireAuth, (req: AuthenticatedRequest, res) => {
     const activeSessionId =
       typeof req.body?.activeSessionId === 'string' ? req.body.activeSessionId : null;
-    setSetting('active_session_id', activeSessionId);
+    setTenantSetting(req.tenantId!, 'active_session_id', activeSessionId);
     res.json({ ok: true, activeSessionId });
   });
 
-  router.put('/settings/customization', requireAuth, (req, res) => {
+  router.put('/settings/customization', requireAuth, requireRole('superadmin', 'admin'), (req: AuthenticatedRequest, res) => {
     const customization = req.body?.customization;
     if (!customization || typeof customization !== 'object') {
       res.status(400).json({ error: 'Configuración visual inválida.' });
       return;
     }
-    setSetting('customization', customization);
+    setTenantSetting(req.tenantId!, 'customization', customization);
     res.json({ ok: true });
   });
 
-  router.post('/settings/reset', requireAuth, (req: AuthenticatedRequest, res) => {
+  router.post('/settings/reset', requireAuth, requireRole('superadmin', 'admin'), (req: AuthenticatedRequest, res) => {
+    const tenantId = req.tenantId!;
+    db.prepare('DELETE FROM tickets WHERE tenant_id = ?').run(tenantId);
+    db.prepare('DELETE FROM raffle_sessions WHERE tenant_id = ?').run(tenantId);
+    db.prepare('DELETE FROM tenant_settings WHERE tenant_id = ?').run(tenantId);
+    res.json({ ok: true });
+  });
+
+  // --- Team & User Management (admin for own tenant, superadmin for any) ---
+  router.get('/admin/users', requireAuth, requireRole('superadmin', 'admin'), (req: AuthenticatedRequest, res) => {
+    const rows = db
+      .prepare(
+        `SELECT u.id, u.email, u.name, u.role, u.tenant_id, u.active, u.created_at, t.name as tenant_name
+         FROM users u
+         LEFT JOIN tenants t ON t.id = u.tenant_id
+         WHERE u.tenant_id = ?
+         ORDER BY u.id ASC`
+      )
+      .all(req.tenantId!) as unknown as any[];
+
+    res.json({ users: rows });
+  });
+
+  router.post('/admin/users', requireAuth, requireRole('superadmin', 'admin'), (req: AuthenticatedRequest, res) => {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
-    if (password && req.userEmail && !verifyUserCredentials(req.userEmail, password)) {
-      res.status(403).json({ error: 'Contraseña incorrecta.' });
+    const name = typeof req.body?.name === 'string' && req.body.name.trim() ? req.body.name.trim() : 'Operador';
+    const requestedRole: UserRole =
+      req.body?.role === 'admin' || req.body?.role === 'operator' || req.body?.role === 'superadmin'
+        ? req.body.role
+        : 'operator';
+
+    // Only superadmin can create admin/superadmin users; tenant admins can create operators or admins for their own tenant
+    const role: UserRole =
+      req.userRole === 'superadmin'
+        ? requestedRole
+        : requestedRole === 'superadmin'
+        ? 'admin'
+        : requestedRole;
+
+    const targetTenantId =
+      req.userRole === 'superadmin' && typeof req.body?.tenantId === 'string' && req.body.tenantId.trim()
+        ? req.body.tenantId.trim()
+        : req.tenantId!;
+
+    if (!email || !email.includes('@')) {
+      res.status(400).json({ error: 'Correo electrónico inválido.' });
       return;
     }
-    db.prepare('DELETE FROM raffle_sessions').run();
-    db.prepare('DELETE FROM app_settings').run();
+    if (password.length < 6) {
+      res.status(400).json({ error: 'La contraseña debe tener al menos 6 caracteres.' });
+      return;
+    }
+
+    const exists = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
+    if (exists) {
+      res.status(409).json({ error: 'Ya existe un usuario con ese correo.' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    db.prepare(
+      `INSERT INTO users (email, password_hash, tenant_id, role, name, active, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 1, ?, ?)`
+    ).run(email, hashPassword(password), targetTenantId, role, name, now, now);
+
+    const created = db
+      .prepare('SELECT id, email, name, role, tenant_id, active, created_at FROM users WHERE email = ?')
+      .get(email);
+
+    res.status(201).json({ user: created });
+  });
+
+  router.patch('/admin/users/:id', requireAuth, requireRole('superadmin', 'admin'), (req: AuthenticatedRequest, res) => {
+    const userId = Number(req.params.id);
+    const target = db
+      .prepare('SELECT id, email, role, tenant_id, active, name FROM users WHERE id = ?')
+      .get(userId) as { id: number; email: string; role: UserRole; tenant_id: string; active: number; name: string } | undefined;
+
+    if (!target || (req.userRole !== 'superadmin' && target.tenant_id !== req.tenantId)) {
+      res.status(404).json({ error: 'Usuario no encontrado.' });
+      return;
+    }
+    if (target.email === req.userEmail && req.body?.active === false) {
+      res.status(400).json({ error: 'No puedes desactivar tu propia cuenta.' });
+      return;
+    }
+
+    const active = req.body?.active !== undefined ? (req.body.active ? 1 : 0) : target.active;
+    const name = typeof req.body?.name === 'string' && req.body.name.trim() ? req.body.name.trim() : target.name;
+    const role: UserRole =
+      req.body?.role === 'admin' || req.body?.role === 'operator'
+        ? req.body.role
+        : target.role;
+
+    const now = new Date().toISOString();
+    db.prepare('UPDATE users SET active = ?, name = ?, role = ?, updated_at = ? WHERE id = ?').run(
+      active,
+      name,
+      target.role === 'superadmin' ? 'superadmin' : role,
+      now,
+      userId
+    );
+
+    if (typeof req.body?.newPassword === 'string' && req.body.newPassword.length >= 6) {
+      db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?').run(
+        hashPassword(req.body.newPassword),
+        now,
+        userId
+      );
+    }
+
     res.json({ ok: true });
+  });
+
+  router.delete('/admin/users/:id', requireAuth, requireRole('superadmin', 'admin'), (req: AuthenticatedRequest, res) => {
+    const userId = Number(req.params.id);
+    const target = db
+      .prepare('SELECT id, email, role, tenant_id FROM users WHERE id = ?')
+      .get(userId) as { id: number; email: string; role: UserRole; tenant_id: string } | undefined;
+
+    if (!target || (req.userRole !== 'superadmin' && target.tenant_id !== req.tenantId)) {
+      res.status(404).json({ error: 'Usuario no encontrado.' });
+      return;
+    }
+    if (target.email === req.userEmail || target.role === 'superadmin') {
+      res.status(400).json({ error: 'No puedes eliminar esta cuenta.' });
+      return;
+    }
+
+    db.prepare('DELETE FROM users WHERE id = ?').run(userId);
+    res.json({ ok: true });
+  });
+
+  // --- Audit Logs ---
+  router.get('/admin/audit-logs', requireAuth, requireRole('superadmin', 'admin'), (req: AuthenticatedRequest, res) => {
+    const logs =
+      req.userRole === 'superadmin'
+        ? db.prepare('SELECT * FROM login_audit_logs ORDER BY id DESC LIMIT 50').all()
+        : db
+            .prepare('SELECT * FROM login_audit_logs WHERE tenant_id = ? OR tenant_id IS NULL ORDER BY id DESC LIMIT 50')
+            .all(req.tenantId!);
+
+    res.json({ logs });
+  });
+
+  // --- SQLite Backups ---
+  router.get('/admin/backups', requireAuth, requireRole('superadmin', 'admin'), (_req, res) => {
+    res.json({ backups: listBackups() });
+  });
+
+  router.post('/admin/backups/run', requireAuth, requireRole('superadmin', 'admin'), (_req, res) => {
+    try {
+      const backup = runDatabaseBackup('manual');
+      res.status(201).json({ backup, backups: listBackups() });
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message || 'Error al generar respaldo.' });
+    }
+  });
+
+  router.get('/admin/backups/:filename', requireAuth, requireRole('superadmin'), (req, res) => {
+    const filePath = getBackupFilePath(req.params.filename);
+    if (!filePath) {
+      res.status(404).json({ error: 'Respaldo no encontrado.' });
+      return;
+    }
+    res.download(filePath);
+  });
+
+  // --- SaaS Tenants Management (Superadmin only) ---
+  router.get('/admin/tenants', requireAuth, requireRole('superadmin'), (_req, res) => {
+    const tenants = db
+      .prepare(
+        `SELECT t.*,
+          (SELECT COUNT(*) FROM users u WHERE u.tenant_id = t.id) as users_count,
+          (SELECT COUNT(*) FROM raffle_sessions s WHERE s.tenant_id = t.id) as sessions_count,
+          (SELECT COUNT(*) FROM tickets tk WHERE tk.tenant_id = t.id) as tickets_count
+         FROM tenants t
+         ORDER BY t.created_at ASC`
+      )
+      .all();
+
+    res.json({ tenants });
+  });
+
+  router.post('/admin/tenants', requireAuth, requireRole('superadmin'), (req, res) => {
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const adminEmail = typeof req.body?.adminEmail === 'string' ? req.body.adminEmail.trim().toLowerCase() : '';
+    const adminPassword = typeof req.body?.adminPassword === 'string' ? req.body.adminPassword : '';
+
+    if (!name) {
+      res.status(400).json({ error: 'El nombre de la empresa es obligatorio.' });
+      return;
+    }
+
+    const baseSlug = name
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'empresa';
+    const id = `tenant-${Date.now()}`;
+    const slug = `${baseSlug}-${crypto.randomBytes(2).toString('hex')}`;
+    const now = new Date().toISOString();
+
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare(
+        'INSERT INTO tenants (id, name, slug, active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)'
+      ).run(id, name, slug, now, now);
+
+      if (adminEmail && adminPassword.length >= 6) {
+        const exists = db.prepare('SELECT id FROM users WHERE email = ?').get(adminEmail);
+        if (exists) {
+          db.exec('ROLLBACK');
+          res.status(409).json({ error: 'El correo del administrador ya está registrado.' });
+          return;
+        }
+        db.prepare(
+          `INSERT INTO users (email, password_hash, tenant_id, role, name, active, created_at, updated_at)
+           VALUES (?, ?, ?, 'admin', ?, 1, ?, ?)`
+        ).run(adminEmail, hashPassword(adminPassword), id, `Admin ${name}`, now, now);
+      }
+
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+
+    const tenant = db.prepare('SELECT * FROM tenants WHERE id = ?').get(id);
+    res.status(201).json({ tenant });
+  });
+
+  router.patch('/admin/tenants/:id', requireAuth, requireRole('superadmin'), (req, res) => {
+    const id = req.params.id;
+    const existing = db.prepare('SELECT * FROM tenants WHERE id = ?').get(id) as
+      | { id: string; name: string; active: number }
+      | undefined;
+    if (!existing) {
+      res.status(404).json({ error: 'Empresa no encontrada.' });
+      return;
+    }
+
+    const name = typeof req.body?.name === 'string' && req.body.name.trim() ? req.body.name.trim() : existing.name;
+    const active = req.body?.active !== undefined ? (req.body.active ? 1 : 0) : existing.active;
+    db.prepare('UPDATE tenants SET name = ?, active = ?, updated_at = ? WHERE id = ?').run(
+      name,
+      active,
+      new Date().toISOString(),
+      id
+    );
+    res.json({ ok: true });
+  });
+
+  router.post('/admin/switch-tenant', requireAuth, requireRole('superadmin'), (req: AuthenticatedRequest, res) => {
+    const tenantId = typeof req.body?.tenantId === 'string' ? req.body.tenantId.trim() : '';
+    const tenant = db.prepare('SELECT id, name FROM tenants WHERE id = ?').get(tenantId) as
+      | { id: string; name: string }
+      | undefined;
+    if (!tenant) {
+      res.status(404).json({ error: 'Empresa no encontrada.' });
+      return;
+    }
+
+    const cookies = parseCookies(req.headers.cookie);
+    const token = cookies[SESSION_COOKIE_NAME];
+    if (token) {
+      updateSessionActiveTenant(token, tenant.id);
+    }
+
+    res.json({ ok: true, tenant });
   });
 
   return router;

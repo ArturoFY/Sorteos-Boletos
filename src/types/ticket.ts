@@ -10,6 +10,8 @@ export interface Ticket extends ParticipantData {
   id: string;
   ticketNumber: number;
   formattedNumber: string;
+  verificationCode?: string;
+  createdBy?: string;
   createdAt: string;
   status: 'issued' | 'delivered' | 'pending';
   lastSharedAt?: string;

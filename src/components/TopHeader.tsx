@@ -31,6 +31,7 @@ interface TopHeaderProps {
   onOpenShareScreen?: () => void;
   viewerCount?: number;
   isSyncing?: boolean;
+  userRole?: 'superadmin' | 'admin' | 'operator';
 }
 
 export default function TopHeader({
@@ -48,6 +49,7 @@ export default function TopHeader({
   onOpenShareScreen,
   viewerCount = 0,
   isSyncing = false,
+  userRole = 'admin',
 }: TopHeaderProps) {
   const [isFullscreen, setIsFullscreen] = React.useState(false);
 
@@ -71,7 +73,7 @@ export default function TopHeader({
     }
   };
 
-  const steps = [
+  const allSteps = [
     {
       id: 'sessions',
       name: 'Sorteos',
@@ -109,6 +111,8 @@ export default function TopHeader({
       icon: History,
     },
   ];
+
+  const steps = userRole === 'operator' ? allSteps.filter((s) => s.id === 'tickets') : allSteps;
 
   return (
     <header className="h-16 bg-white border-b border-slate-200 px-4 lg:px-6 flex items-center justify-between gap-4 sticky top-0 z-30 shadow-xs select-none">
@@ -179,7 +183,7 @@ export default function TopHeader({
 
       {/* Right: Actions */}
       <div className="flex items-center gap-2">
-        {onOpenShareScreen && (
+        {userRole !== 'operator' && onOpenShareScreen && (
           <button
             onClick={onOpenShareScreen}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-indigo-200 bg-indigo-50/80 text-indigo-700 hover:bg-indigo-100 transition-colors cursor-pointer"
@@ -207,25 +211,27 @@ export default function TopHeader({
           {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
         </button>
 
-        <button
-          onClick={() => {
-            if (onRequestSettingsTab) {
-              onRequestSettingsTab();
-            } else {
-              setCurrentTab('settings');
-            }
-          }}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-            currentTab === 'settings' 
-              ? 'bg-slate-900 text-white' 
-              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-          }`}
-          title="Configuración protegida"
-        >
-          <Settings className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Configuración</span>
-          <Lock className="w-3 h-3 text-slate-400" />
-        </button>
+        {userRole !== 'operator' && (
+          <button
+            onClick={() => {
+              if (onRequestSettingsTab) {
+                onRequestSettingsTab();
+              } else {
+                setCurrentTab('settings');
+              }
+            }}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+              currentTab === 'settings' 
+                ? 'bg-slate-900 text-white' 
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+            }`}
+            title="Configuración protegida"
+          >
+            <Settings className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Configuración</span>
+            <Lock className="w-3 h-3 text-slate-400" />
+          </button>
+        )}
       </div>
     </header>
   );

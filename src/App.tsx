@@ -13,9 +13,12 @@ import RaffleView from './views/RaffleView';
 import HistoryView from './views/HistoryView';
 import SessionsView from './views/SessionsView';
 import TicketsView, { ticketToParticipant } from './views/TicketsView';
+import AdminSaasView from './views/AdminSaasView';
+import LandingView from './views/LandingView';
 import LoginView from './views/LoginView';
+import VerifyTicketView from './views/VerifyTicketView';
 import DisplayScreenView from './views/DisplayScreenView';
-import { fetchAuthSession, logoutSession } from './utils/auth';
+import { AuthUser, fetchAuthSession, logoutSession } from './utils/auth';
 import {
   createOrSaveSessionApi,
   deleteSessionApi,
@@ -47,6 +50,11 @@ function createDefaultRaffleConfig(): RaffleConfig {
   };
 }
 
+function getVerifyCodeFromPath(pathname: string): string | null {
+  const match = pathname.match(/^\/verificar\/([^/]+)\/?$/i);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 interface MainAppContentProps {
   customization: Customization;
   setCustomization: React.Dispatch<React.SetStateAction<Customization>>;
@@ -54,10 +62,22 @@ interface MainAppContentProps {
 
 function MainAppContent({ customization, setCustomization }: MainAppContentProps) {
   const { success, error } = useNotification();
+  const [pathname, setPathname] = useState<string>(() => window.location.pathname);
+  const [loginInitialMode, setLoginInitialMode] = useState<'admin' | 'screen'>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('mode') === 'screen' ? 'screen' : 'admin';
+  });
+
   const [isAuthChecked, setIsAuthChecked] = useState(false);
   const [isDataLoaded, setIsDataLoaded] = useState(false);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
+
+  const isAuthenticated = Boolean(authUser);
+  const userEmail = authUser?.email || null;
+  const userRole = authUser?.role || 'admin';
+  const tenantName = authUser?.tenantName || 'Vida C Plus';
+
   const [currentTab, setCurrentTab] = useState('sessions');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
     try {
@@ -69,7 +89,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
   const [isMobileOpen, setIsMobileOpen] = useState<boolean>(false);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
 
-  // Screen viewer mode (?pantalla=CODE or selected from LoginView)
+  // Screen viewer mode (?pantalla=CODE)
   const [viewerRoomCode, setViewerRoomCode] = useState<string | null>(() => {
     const params = new URLSearchParams(window.location.search);
     const code = params.get('pantalla');
@@ -100,6 +120,22 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
   const customizationTimerRef = useRef<number | null>(null);
   const skipNextSessionSyncRef = useRef<boolean>(false);
 
+  const navigatePath = useCallback((nextPath: string) => {
+    window.history.pushState({}, '', nextPath);
+    setPathname(window.location.pathname);
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setPathname(window.location.pathname);
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('pantalla');
+      setViewerRoomCode(code ? code.trim().toUpperCase() : null);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   const applySessionToState = useCallback((session: RaffleSession) => {
     skipNextSessionSyncRef.current = true;
     setRawParticipants(session.participants || []);
@@ -120,9 +156,11 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
     let active = true;
     fetchAuthSession().then((session) => {
       if (!active) return;
-      if (session.authenticated && session.email) {
-        setIsAuthenticated(true);
-        setUserEmail(session.email);
+      if (session.authenticated && session.user) {
+        setAuthUser(session.user);
+        if (session.user.role === 'operator') {
+          setCurrentTab('tickets');
+        }
       }
       setIsAuthChecked(true);
     });
@@ -131,7 +169,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
     };
   }, []);
 
-  // 2. Load full state from SQLite API once authenticated
+  // 2. Load tenant-scoped state from SQLite API once authenticated
   useEffect(() => {
     if (!isAuthenticated || viewerRoomCode) return;
 
@@ -142,12 +180,21 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
       .then(async (state) => {
         if (!active) return;
 
+        if (state.user) {
+          setAuthUser(state.user);
+          if (state.user.role === 'operator') {
+            setCurrentTab('tickets');
+          }
+        }
+
         if (state.customization) {
           const loadedCust = { ...DEFAULT_CUSTOMIZATION, ...state.customization };
           if (!loadedCust.fontFamily || loadedCust.fontFamily === 'Inter') {
             loadedCust.fontFamily = DEFAULT_FONT;
           }
           setCustomization(loadedCust);
+        } else {
+          setCustomization(DEFAULT_CUSTOMIZATION);
         }
 
         if (state.sessions && state.sessions.length > 0) {
@@ -157,26 +204,31 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
           if (target) {
             applySessionToState(target);
           }
-        } else {
-          // Bootstrap an initial default session in SQLite so emitted tickets persist immediately
+        } else if (userRole !== 'operator') {
           const initialSession: RaffleSession = {
             id: `session-${Date.now()}`,
-            name: 'Sorteo Anual Vida C Plus',
+            name: `Sorteo ${tenantName}`,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
             participants: [],
-            columns: ['N° Boleto', 'Nombre', 'Teléfono', 'Estado', 'Fecha'],
+            columns: ['N° Boleto', 'Nombre', 'Teléfono', 'Estado', 'Fecha', 'Código'],
             prizes: [],
             winners: [],
             config: createDefaultRaffleConfig(),
             tickets: [],
-            ticketConfig: DEFAULT_TICKET_CONFIG,
+            ticketConfig: {
+              ...DEFAULT_TICKET_CONFIG,
+              companyName: tenantName.toUpperCase(),
+            },
           };
           const saved = await createOrSaveSessionApi(initialSession);
           await saveActiveSessionIdApi(saved.id);
           if (!active) return;
           setSessions([saved]);
           applySessionToState(saved);
+        } else {
+          setSessions([]);
+          setActiveSessionId(null);
         }
       })
       .catch((err) => {
@@ -190,20 +242,20 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
     return () => {
       active = false;
     };
-  }, [isAuthenticated, viewerRoomCode, applySessionToState, setCustomization, error]);
+  }, [isAuthenticated, viewerRoomCode, reloadNonce, applySessionToState, setCustomization, error]);
 
   // Persist sidebar preference locally
   useEffect(() => {
     try {
       localStorage.setItem('isSidebarCollapsed', String(isSidebarCollapsed));
     } catch {
-      // Ignore storage errors
+      // Ignore
     }
   }, [isSidebarCollapsed]);
 
-  // 3. Auto-sync active session changes to SQLite (debounced)
+  // 3. Auto-sync active session changes to SQLite (admin/superadmin only; tickets sync atomically via ticket API)
   useEffect(() => {
-    if (!isAuthenticated || !isDataLoaded || !activeSessionId) return;
+    if (!isAuthenticated || !isDataLoaded || !activeSessionId || userRole === 'operator') return;
 
     if (skipNextSessionSyncRef.current) {
       skipNextSessionSyncRef.current = false;
@@ -241,7 +293,6 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
         prizes,
         winners,
         config,
-        tickets,
         ticketConfig,
       })
         .catch((err) => {
@@ -261,18 +312,18 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
     isAuthenticated,
     isDataLoaded,
     activeSessionId,
+    userRole,
     rawParticipants,
     columns,
     prizes,
     winners,
     config,
-    tickets,
     ticketConfig,
   ]);
 
-  // 4. Auto-sync customization to SQLite
+  // 4. Auto-sync customization to SQLite (admin/superadmin only)
   useEffect(() => {
-    if (!isAuthenticated || !isDataLoaded) return;
+    if (!isAuthenticated || !isDataLoaded || userRole === 'operator') return;
 
     if (customizationTimerRef.current) {
       window.clearTimeout(customizationTimerRef.current);
@@ -289,9 +340,9 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
         window.clearTimeout(customizationTimerRef.current);
       }
     };
-  }, [isAuthenticated, isDataLoaded, customization]);
+  }, [isAuthenticated, isDataLoaded, userRole, customization]);
 
-  // Fast, lightweight participant masking
+  // Participant masking
   const participants = useMemo(() => {
     const hasSensitive = config.sensitiveColumns.length > 0;
     return rawParticipants.map((p, idx) => {
@@ -324,9 +375,9 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
     return sessions.find((s) => s.id === activeSessionId);
   }, [sessions, activeSessionId]);
 
-  // Initialize ScreenSyncHost when authenticated as Admin
+  // Initialize ScreenSyncHost for admins
   useEffect(() => {
-    if (!isAuthenticated || viewerRoomCode) return;
+    if (!isAuthenticated || viewerRoomCode || userRole === 'operator') return;
 
     const host = new ScreenSyncHost(roomCode, {
       onViewerCountChange: (count) => setViewerCount(count),
@@ -338,9 +389,9 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
       host.destroy();
       screenHostRef.current = null;
     };
-  }, [isAuthenticated, viewerRoomCode, roomCode]);
+  }, [isAuthenticated, viewerRoomCode, userRole, roomCode]);
 
-  // Publish baseline idle state when not on RaffleView
+  // Publish baseline idle state
   useEffect(() => {
     if (!isAuthenticated || viewerRoomCode || !screenHostRef.current || currentTab === 'raffle') return;
 
@@ -425,32 +476,23 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
     success(`Nuevo código de pantalla generado: ${nextCode}`);
   };
 
-  // --- Ticket <-> Participant Synchronization ---
+  // --- Ticket <-> Participant Local State Mirror (DB already updated atomically) ---
   const handleSyncTicketsToParticipants = useCallback(
     (newTickets: Ticket[], configSnapshot: TicketConfig) => {
       const converted = newTickets.map((t) => ticketToParticipant(t, configSnapshot));
+      skipNextSessionSyncRef.current = true;
       setRawParticipants((prev) => {
         const existingIds = new Set(prev.map((p) => p._ticketId || p._id));
         const toAdd = converted.filter((p) => !existingIds.has(p._ticketId || p._id));
         return [...toAdd, ...prev];
       });
       setColumns((prev) => {
-        const required = ['N° Boleto', 'Nombre', 'Teléfono', 'Estado', 'Fecha'];
+        const required = ['N° Boleto', 'Nombre', 'Teléfono', 'Estado', 'Fecha', 'Código'];
         const next = [...prev];
         required.forEach((col) => {
           if (!next.includes(col)) next.push(col);
         });
         return next;
-      });
-      setConfig((prev) => {
-        if (prev.selectedColumns.length === 0) {
-          return {
-            ...prev,
-            selectedColumns: ['N° Boleto', 'Teléfono'],
-            sensitiveColumns: prev.sensitiveColumns.length > 0 ? prev.sensitiveColumns : ['Teléfono'],
-          };
-        }
-        return prev;
       });
     },
     []
@@ -458,6 +500,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
 
   const handleUpdateTicketParticipantStatus = useCallback(
     (ticketId: string, status: 'delivered' | 'issued') => {
+      skipNextSessionSyncRef.current = true;
       setRawParticipants((prev) =>
         prev.map((p) =>
           p._ticketId === ticketId || p._id === ticketId
@@ -470,12 +513,14 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
   );
 
   const handleDeleteTicketParticipant = useCallback((ticketId: string) => {
+    skipNextSessionSyncRef.current = true;
     setRawParticipants((prev) =>
       prev.filter((p) => p._ticketId !== ticketId && p._id !== ticketId)
     );
   }, []);
 
   const handleClearTicketParticipants = useCallback(() => {
+    skipNextSessionSyncRef.current = true;
     setRawParticipants((prev) => prev.filter((p) => !p._ticketId));
   }, []);
 
@@ -493,12 +538,15 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       participants: [],
-      columns: ['N° Boleto', 'Nombre', 'Teléfono', 'Estado', 'Fecha'],
+      columns: ['N° Boleto', 'Nombre', 'Teléfono', 'Estado', 'Fecha', 'Código'],
       prizes: [],
       winners: [],
       config: createDefaultRaffleConfig(),
       tickets: [],
-      ticketConfig: DEFAULT_TICKET_CONFIG,
+      ticketConfig: {
+        ...DEFAULT_TICKET_CONFIG,
+        companyName: tenantName.toUpperCase(),
+      },
     };
 
     try {
@@ -528,7 +576,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
       const saved = await createOrSaveSessionApi(newSession);
       await saveActiveSessionIdApi(saved.id);
       setSessions((prev) => [saved, ...prev]);
-      setActiveSessionId(saved.id);
+      applySessionToState(saved);
     } catch (err) {
       console.error('Error saving new session:', err);
       error('No se pudo guardar la sesión en el servidor.');
@@ -564,9 +612,9 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
 
   const handleLogout = async () => {
     await logoutSession();
-    setIsAuthenticated(false);
+    setAuthUser(null);
     setIsDataLoaded(false);
-    setUserEmail(null);
+    navigatePath('/login');
   };
 
   const handleResetAllData = async () => {
@@ -574,16 +622,19 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
       await resetAllDataApi();
       const freshSession: RaffleSession = {
         id: `session-${Date.now()}`,
-        name: 'Sorteo Anual Vida C Plus',
+        name: `Sorteo ${tenantName}`,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         participants: [],
-        columns: ['N° Boleto', 'Nombre', 'Teléfono', 'Estado', 'Fecha'],
+        columns: ['N° Boleto', 'Nombre', 'Teléfono', 'Estado', 'Fecha', 'Código'],
         prizes: [],
         winners: [],
         config: createDefaultRaffleConfig(),
         tickets: [],
-        ticketConfig: DEFAULT_TICKET_CONFIG,
+        ticketConfig: {
+          ...DEFAULT_TICKET_CONFIG,
+          companyName: tenantName.toUpperCase(),
+        },
       };
       const saved = await createOrSaveSessionApi(freshSession);
       await saveActiveSessionIdApi(saved.id);
@@ -591,7 +642,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
       applySessionToState(saved);
       setCustomization(DEFAULT_CUSTOMIZATION);
       setCurrentTab('sessions');
-      success('Todos los datos del servidor han sido reiniciados.', 'Base de Datos Reiniciada');
+      success('Todos los datos de esta empresa han sido reiniciados.', 'Base de Datos Reiniciada');
     } catch (e) {
       console.error(e);
       error('Hubo un problema al reiniciar los datos del servidor.');
@@ -599,10 +650,12 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
   };
 
   const handleRequestSettings = () => {
+    if (userRole === 'operator') return;
     setIsSettingsModalOpen(true);
   };
 
-  // Secondary Display / Projector Mode (?pantalla=CODE)
+  // --- PUBLIC ROUTES ---
+  // 1. Secondary Display / Projector Mode (?pantalla=CODE)
   if (viewerRoomCode) {
     return (
       <DisplayScreenView
@@ -618,32 +671,65 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
     );
   }
 
+  // 2. Public QR Ticket Verification (/verificar/:code)
+  const verifyCode = getVerifyCodeFromPath(pathname);
+  if (verifyCode) {
+    return (
+      <VerifyTicketView
+        code={verifyCode}
+        onBackHome={() => navigatePath('/')}
+      />
+    );
+  }
+
   if (!isAuthChecked || (isAuthenticated && !isDataLoaded)) {
     return (
-      <div className="flex flex-col items-center justify-center h-screen bg-slate-50 gap-3">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+      <div className="flex flex-col items-center justify-center h-screen bg-[#FFF9F4] gap-3">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#F25019]"></div>
         <p className="text-xs font-medium text-slate-500">Conectando con la base de datos...</p>
       </div>
     );
   }
 
+  // 3. Unauthenticated routes: Public Landing (/) vs Login (/login)
   if (!isAuthenticated) {
+    if (pathname === '/login') {
+      return (
+        <LoginView
+          initialMode={loginInitialMode}
+          onLoginSuccess={(user) => {
+            setAuthUser(user);
+            if (user.role === 'operator') {
+              setCurrentTab('tickets');
+            }
+            navigatePath('/');
+          }}
+          onEnterScreenMode={(code) => {
+            const url = new URL(window.location.href);
+            url.pathname = '/';
+            url.searchParams.set('pantalla', code);
+            window.history.replaceState({}, '', url.toString());
+            setPathname('/');
+            setViewerRoomCode(code);
+          }}
+          onBackToLanding={() => navigatePath('/')}
+        />
+      );
+    }
+
     return (
-      <LoginView
-        onLoginSuccess={(email) => {
-          setIsAuthenticated(true);
-          setUserEmail(email);
+      <LandingView
+        onGoToLogin={(mode = 'admin') => {
+          setLoginInitialMode(mode);
+          navigatePath('/login');
         }}
-        onEnterScreenMode={(code) => {
-          const url = new URL(window.location.href);
-          url.searchParams.set('pantalla', code);
-          window.history.replaceState({}, '', url.toString());
-          setViewerRoomCode(code);
-        }}
-        customization={customization}
+        onVerifyCode={(code) => navigatePath(`/verificar/${encodeURIComponent(code)}`)}
       />
     );
   }
+
+  // --- AUTHENTICATED WORKSPACE ---
+  const effectiveTab = userRole === 'operator' ? 'tickets' : currentTab;
 
   return (
     <div
@@ -655,11 +741,13 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
       }}
     >
       <Sidebar
-        currentTab={currentTab}
+        currentTab={effectiveTab}
         setCurrentTab={setCurrentTab}
         onRequestSettingsTab={handleRequestSettings}
         customization={customization}
         userEmail={userEmail}
+        userRole={userRole}
+        tenantName={tenantName}
         onLogout={handleLogout}
         isCollapsed={isSidebarCollapsed}
         setIsCollapsed={setIsSidebarCollapsed}
@@ -675,7 +763,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
 
       <div className="flex-1 min-w-0 flex flex-col h-screen overflow-hidden transition-all duration-300">
         <TopHeader
-          currentTab={currentTab}
+          currentTab={effectiveTab}
           setCurrentTab={setCurrentTab}
           onRequestSettingsTab={handleRequestSettings}
           onToggleSidebar={() => {
@@ -695,10 +783,11 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
           onOpenShareScreen={() => setIsShareScreenModalOpen(true)}
           viewerCount={viewerCount}
           isSyncing={isSyncing}
+          userRole={userRole}
         />
 
         <main className="flex-1 w-full overflow-y-auto p-4 sm:p-6 lg:p-8">
-          {currentTab === 'sessions' && (
+          {effectiveTab === 'sessions' && (
             <SessionsView
               sessions={sessions}
               setSessions={setSessions}
@@ -722,8 +811,10 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
             />
           )}
 
-          {currentTab === 'tickets' && (
+          {effectiveTab === 'tickets' && (
             <TicketsView
+              sessionId={activeSessionId}
+              userRole={userRole}
               tickets={tickets}
               setTickets={setTickets}
               ticketConfig={ticketConfig}
@@ -738,7 +829,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
             />
           )}
 
-          {currentTab === 'participants' && (
+          {effectiveTab === 'participants' && (
             <ParticipantsView
               rawParticipants={rawParticipants}
               setRawParticipants={setRawParticipants}
@@ -751,7 +842,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
             />
           )}
 
-          {currentTab === 'prizes' && (
+          {effectiveTab === 'prizes' && (
             <PrizesView
               prizes={prizes}
               setPrizes={setPrizes}
@@ -761,7 +852,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
             />
           )}
 
-          {currentTab === 'raffle' && (
+          {effectiveTab === 'raffle' && (
             <RaffleView
               participants={participants}
               winners={winners}
@@ -778,7 +869,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
             />
           )}
 
-          {currentTab === 'history' && (
+          {effectiveTab === 'history' && (
             <HistoryView
               winners={winners}
               setWinners={setWinners}
@@ -790,7 +881,18 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
             />
           )}
 
-          {currentTab === 'settings' && (
+          {effectiveTab === 'admin-saas' && authUser && (
+            <AdminSaasView
+              currentUser={authUser}
+              customization={customization}
+              onTenantSwitched={() => {
+                setReloadNonce((n) => n + 1);
+                setCurrentTab('sessions');
+              }}
+            />
+          )}
+
+          {effectiveTab === 'settings' && (
             <SettingsView
               columns={columns}
               config={config}

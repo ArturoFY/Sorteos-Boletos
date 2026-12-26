@@ -1,6 +1,18 @@
+export type UserRole = 'superadmin' | 'admin' | 'operator';
+
+export interface AuthUser {
+  email: string;
+  name: string;
+  role: UserRole;
+  tenantId: string;
+  activeTenantId: string;
+  tenantName: string;
+}
+
 export interface AuthSession {
   authenticated: boolean;
   email: string | null;
+  user: AuthUser | null;
 }
 
 export async function fetchAuthSession(): Promise<AuthSession> {
@@ -9,14 +21,15 @@ export async function fetchAuthSession(): Promise<AuthSession> {
       method: 'GET',
       credentials: 'include',
     });
-    if (!res.ok) return { authenticated: false, email: null };
+    if (!res.ok) return { authenticated: false, email: null, user: null };
     const data = await res.json();
     return {
       authenticated: Boolean(data?.authenticated),
       email: data?.email ?? null,
+      user: data?.user ?? null,
     };
   } catch {
-    return { authenticated: false, email: null };
+    return { authenticated: false, email: null, user: null };
   }
 }
 
@@ -24,7 +37,7 @@ export async function loginWithCredentials(
   email: string,
   password: string,
   remember: boolean
-): Promise<{ ok: boolean; email?: string; error?: string }> {
+): Promise<{ ok: boolean; email?: string; user?: AuthUser; error?: string }> {
   try {
     const res = await fetch('/api/auth/login', {
       method: 'POST',
@@ -36,7 +49,7 @@ export async function loginWithCredentials(
     if (!res.ok) {
       return { ok: false, error: data?.error || 'Credenciales inválidas.' };
     }
-    return { ok: true, email: data.email };
+    return { ok: true, email: data.email, user: data.user };
   } catch {
     return { ok: false, error: 'No se pudo conectar con el servidor.' };
   }

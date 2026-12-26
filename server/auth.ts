@@ -1,13 +1,89 @@
 import crypto from 'crypto';
 import type { Request, Response, NextFunction } from 'express';
-import { db } from './db.ts';
+import { db, DEFAULT_TENANT_ID } from './db.ts';
+
+export type UserRole = 'superadmin' | 'admin' | 'operator';
 
 export const SESSION_COOKIE_NAME = 'sorteos_sid';
 const SHORT_SESSION_MS = 12 * 60 * 60 * 1000; // 12 hours
 const REMEMBER_SESSION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
+// Rate limiting: max 5 failed login attempts per IP+email within 15 minutes
+const RATE_LIMIT_MAX_ATTEMPTS = 5;
+const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const failedLoginBuckets = new Map<string, { count: number; resetAt: number }>();
+
+export interface AuthUserContext {
+  email: string;
+  name: string;
+  role: UserRole;
+  tenantId: string;
+  tenantName: string;
+  activeTenantId: string;
+}
+
 export interface AuthenticatedRequest extends Request {
   userEmail?: string;
+  userRole?: UserRole;
+  tenantId?: string;
+  authUser?: AuthUserContext;
+}
+
+export function getClientIp(req: Request): string {
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) {
+    return fwd.split(',')[0].trim();
+  }
+  return req.ip || req.socket.remoteAddress || 'unknown';
+}
+
+export function checkLoginRateLimit(ip: string, email: string): { allowed: boolean; retryAfterMinutes?: number } {
+  const key = `${ip}|${email.trim().toLowerCase()}`;
+  const now = Date.now();
+  const entry = failedLoginBuckets.get(key);
+  if (!entry) return { allowed: true };
+  if (entry.resetAt <= now) {
+    failedLoginBuckets.delete(key);
+    return { allowed: true };
+  }
+  if (entry.count >= RATE_LIMIT_MAX_ATTEMPTS) {
+    const retryAfterMinutes = Math.max(1, Math.ceil((entry.resetAt - now) / 60000));
+    return { allowed: false, retryAfterMinutes };
+  }
+  return { allowed: true };
+}
+
+export function recordLoginFailure(ip: string, email: string): void {
+  const key = `${ip}|${email.trim().toLowerCase()}`;
+  const now = Date.now();
+  const entry = failedLoginBuckets.get(key);
+  if (!entry || entry.resetAt <= now) {
+    failedLoginBuckets.set(key, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+  } else {
+    entry.count += 1;
+  }
+}
+
+export function clearLoginFailures(ip: string, email: string): void {
+  const key = `${ip}|${email.trim().toLowerCase()}`;
+  failedLoginBuckets.delete(key);
+}
+
+export function recordLoginAudit(
+  email: string,
+  tenantId: string | null,
+  ip: string,
+  success: boolean,
+  reason: string
+): void {
+  try {
+    db.prepare(
+      `INSERT INTO login_audit_logs (email, tenant_id, ip, success, reason, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    ).run(email.trim().toLowerCase(), tenantId, ip, success ? 1 : 0, reason, new Date().toISOString());
+  } catch {
+    // Do not block auth flow on audit write errors
+  }
 }
 
 export function hashPassword(password: string): string {
@@ -49,36 +125,75 @@ export function seedDefaultUsers(): void {
   const countRow = db.prepare('SELECT COUNT(*) as total FROM users').get() as { total: number };
   const now = new Date().toISOString();
 
-  const upsertEnvAdmin = (email: string, password: string) => {
+  const upsertAdmin = (email: string, password: string, role: UserRole = 'superadmin') => {
     const normalized = email.trim().toLowerCase();
     if (!normalized || !password) return;
     const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(normalized);
     if (!existing) {
       db.prepare(
-        'INSERT INTO users (email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?)'
-      ).run(normalized, hashPassword(password), now, now);
+        `INSERT INTO users (email, password_hash, tenant_id, role, name, active, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 1, ?, ?)`
+      ).run(normalized, hashPassword(password), DEFAULT_TENANT_ID, role, 'Super Administrador', now, now);
     }
   };
 
   if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
-    upsertEnvAdmin(process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
+    upsertAdmin(process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD, 'superadmin');
   }
 
-  // Only seed default fallback admin when DB has no users at all
   if (countRow.total === 0 && (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD)) {
-    upsertEnvAdmin('admin@vidacplus.com', 'AdminSorteos!2026');
+    upsertAdmin('admin@vidacplus.com', 'AdminSorteos!2026', 'superadmin');
+  }
+
+  // Ensure at least one superadmin exists after migrating from v2.0
+  const superCount = db
+    .prepare("SELECT COUNT(*) as total FROM users WHERE role = 'superadmin'")
+    .get() as { total: number };
+  if (superCount.total === 0) {
+    const firstUser = db
+      .prepare('SELECT id FROM users ORDER BY id ASC LIMIT 1')
+      .get() as { id: number } | undefined;
+    if (firstUser) {
+      db.prepare("UPDATE users SET role = 'superadmin' WHERE id = ?").run(firstUser.id);
+    }
   }
 }
 
-export function verifyUserCredentials(email: string, password: string): string | null {
+export function verifyUserCredentials(
+  email: string,
+  password: string
+): { email: string; tenantId: string; role: UserRole; name: string } | null {
   const normalized = email.trim().toLowerCase();
   const row = db
-    .prepare('SELECT email, password_hash FROM users WHERE email = ?')
-    .get(normalized) as { email: string; password_hash: string } | undefined;
+    .prepare(
+      `SELECT u.email, u.password_hash, u.tenant_id, u.role, u.name, u.active, t.active as tenant_active
+       FROM users u
+       LEFT JOIN tenants t ON t.id = u.tenant_id
+       WHERE u.email = ?`
+    )
+    .get(normalized) as
+    | {
+        email: string;
+        password_hash: string;
+        tenant_id: string;
+        role: UserRole;
+        name: string;
+        active: number;
+        tenant_active: number | null;
+      }
+    | undefined;
 
   if (!row) return null;
+  if (!row.active) return null;
+  if (row.role !== 'superadmin' && row.tenant_active === 0) return null;
   if (!verifyPassword(password, row.password_hash)) return null;
-  return row.email;
+
+  return {
+    email: row.email,
+    tenantId: row.tenant_id || DEFAULT_TENANT_ID,
+    role: row.role || 'admin',
+    name: row.name || 'Administrador',
+  };
 }
 
 export function updateUserPassword(email: string, newPassword: string): void {
@@ -91,37 +206,89 @@ export function updateUserPassword(email: string, newPassword: string): void {
   );
 }
 
-export function createSession(email: string, remember: boolean): { token: string; maxAgeMs: number } {
+export function createSession(
+  email: string,
+  tenantId: string,
+  remember: boolean
+): { token: string; maxAgeMs: number } {
   const token = crypto.randomBytes(32).toString('hex');
   const tokenHash = hashSessionToken(token);
   const now = Date.now();
   const maxAgeMs = remember ? REMEMBER_SESSION_MS : SHORT_SESSION_MS;
   const expiresAt = now + maxAgeMs;
 
-  // Opportunistic cleanup of expired sessions
   db.prepare('DELETE FROM auth_sessions WHERE expires_at < ?').run(now);
 
   db.prepare(
-    'INSERT INTO auth_sessions (token_hash, user_email, expires_at, created_at) VALUES (?, ?, ?, ?)'
-  ).run(tokenHash, email.trim().toLowerCase(), expiresAt, now);
+    `INSERT INTO auth_sessions (token_hash, user_email, active_tenant_id, expires_at, created_at)
+     VALUES (?, ?, ?, ?, ?)`
+  ).run(tokenHash, email.trim().toLowerCase(), tenantId, expiresAt, now);
 
   return { token, maxAgeMs };
 }
 
-export function getSessionEmailFromToken(token?: string): string | null {
+export function updateSessionActiveTenant(token: string, tenantId: string): void {
+  const tokenHash = hashSessionToken(token);
+  db.prepare('UPDATE auth_sessions SET active_tenant_id = ? WHERE token_hash = ?').run(
+    tenantId,
+    tokenHash
+  );
+}
+
+export function getAuthContextFromToken(token?: string): AuthUserContext | null {
   if (!token) return null;
   const tokenHash = hashSessionToken(token);
   const now = Date.now();
+
   const row = db
-    .prepare('SELECT user_email, expires_at FROM auth_sessions WHERE token_hash = ?')
-    .get(tokenHash) as { user_email: string; expires_at: number } | undefined;
+    .prepare(
+      `SELECT s.user_email, s.active_tenant_id, s.expires_at,
+              u.name, u.role, u.tenant_id, u.active as user_active,
+              t.name as tenant_name, t.active as tenant_active
+       FROM auth_sessions s
+       JOIN users u ON u.email = s.user_email
+       LEFT JOIN tenants t ON t.id = COALESCE(s.active_tenant_id, u.tenant_id)
+       WHERE s.token_hash = ?`
+    )
+    .get(tokenHash) as
+    | {
+        user_email: string;
+        active_tenant_id: string | null;
+        expires_at: number;
+        name: string;
+        role: UserRole;
+        tenant_id: string;
+        user_active: number;
+        tenant_name: string | null;
+        tenant_active: number | null;
+      }
+    | undefined;
 
   if (!row) return null;
-  if (row.expires_at < now) {
+  if (row.expires_at < now || !row.user_active) {
     db.prepare('DELETE FROM auth_sessions WHERE token_hash = ?').run(tokenHash);
     return null;
   }
-  return row.user_email;
+  if (row.role !== 'superadmin' && row.tenant_active === 0) {
+    return null;
+  }
+
+  const effectiveTenantId =
+    row.role === 'superadmin' && row.active_tenant_id ? row.active_tenant_id : row.tenant_id;
+
+  return {
+    email: row.user_email,
+    name: row.name || 'Administrador',
+    role: row.role || 'admin',
+    tenantId: effectiveTenantId || DEFAULT_TENANT_ID,
+    activeTenantId: effectiveTenantId || DEFAULT_TENANT_ID,
+    tenantName: row.tenant_name || 'Vida C Plus',
+  };
+}
+
+export function getSessionEmailFromToken(token?: string): string | null {
+  const ctx = getAuthContextFromToken(token);
+  return ctx ? ctx.email : null;
 }
 
 export function deleteSessionByToken(token?: string): void {
@@ -159,17 +326,30 @@ export function clearSessionCookie(req: Request, res: Response): void {
   });
 }
 
-export function getAuthenticatedEmail(req: Request): string | null {
+export function getAuthContext(req: Request): AuthUserContext | null {
   const cookies = parseCookies(req.headers.cookie);
-  return getSessionEmailFromToken(cookies[SESSION_COOKIE_NAME]);
+  return getAuthContextFromToken(cookies[SESSION_COOKIE_NAME]);
 }
 
 export function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
-  const email = getAuthenticatedEmail(req);
-  if (!email) {
+  const ctx = getAuthContext(req);
+  if (!ctx) {
     res.status(401).json({ error: 'No autorizado. Inicia sesión primero.' });
     return;
   }
-  req.userEmail = email;
+  req.authUser = ctx;
+  req.userEmail = ctx.email;
+  req.userRole = ctx.role;
+  req.tenantId = ctx.tenantId;
   next();
+}
+
+export function requireRole(...roles: UserRole[]) {
+  return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
+    if (!req.authUser || !roles.includes(req.authUser.role)) {
+      res.status(403).json({ error: 'No tienes permisos suficientes para esta acción.' });
+      return;
+    }
+    next();
+  };
 }

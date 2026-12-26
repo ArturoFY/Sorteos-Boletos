@@ -13,6 +13,7 @@ import {
   SESSION_COOKIE_NAME,
 } from './server/auth.ts';
 import { getDbPath } from './server/db.ts';
+import { startBackupScheduler } from './server/backup.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -72,6 +73,7 @@ function broadcastPresence(roomCode: string) {
 
 async function startServer() {
   seedDefaultUsers();
+  startBackupScheduler();
 
   const app = express();
   const server = http.createServer(app);

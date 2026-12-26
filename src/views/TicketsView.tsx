@@ -15,6 +15,14 @@ import { Customization, Participant, Prize } from '../types';
 import { padTicketNumber } from '../utils/ticketStorage';
 import { downloadTicketPDF } from '../utils/ticketCanvas';
 import { importTicketsFromFile } from '../utils/ticketImport';
+import {
+  clearSessionTicketsApi,
+  deleteTicketApi,
+  emitBatchTicketsApi,
+  emitTicketApi,
+  updateTicketStatusApi,
+} from '../utils/api';
+import type { UserRole } from '../utils/auth';
 import { TicketPreview } from '../components/tickets/TicketPreview';
 import { TicketForm } from '../components/tickets/TicketForm';
 import { TicketHistory } from '../components/tickets/TicketHistory';
@@ -24,6 +32,8 @@ import { WhatsAppVerifyModal } from '../components/tickets/WhatsAppVerifyModal';
 import { useNotification } from '../context/NotificationContext';
 
 interface TicketsViewProps {
+  sessionId: string | null;
+  userRole?: UserRole;
   tickets: Ticket[];
   setTickets: React.Dispatch<React.SetStateAction<Ticket[]>>;
   ticketConfig: TicketConfig;
@@ -49,10 +59,13 @@ export function ticketToParticipant(ticket: Ticket, config: TicketConfig): Parti
     Teléfono: fullPhone,
     Estado: ticket.status === 'delivered' ? 'Enviado por WhatsApp' : 'Emitido',
     Fecha: new Date(ticket.createdAt).toLocaleString('es-PE'),
+    ...(ticket.verificationCode ? { Código: ticket.verificationCode } : {}),
   };
 }
 
 export default function TicketsView({
+  sessionId,
+  userRole = 'admin',
   tickets,
   setTickets,
   ticketConfig,
@@ -66,6 +79,7 @@ export default function TicketsView({
   onNextStep,
 }: TicketsViewProps) {
   const { success, info, warning, error, confirm } = useNotification();
+  const isOperator = userRole === 'operator';
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isImporting, setIsImporting] = useState(false);
 
@@ -92,43 +106,45 @@ export default function TicketsView({
   };
 
   const handleSaveTicketAndNext = async (options?: { andShareWhatsApp?: boolean }) => {
-    const currentNum = ticketConfig.nextNumber;
-    const formattedNum = padTicketNumber(currentNum, ticketConfig.numberPadding);
-
-    const newTicket: Ticket = {
-      id: `ticket-${Date.now()}-${currentNum}`,
-      ticketNumber: currentNum,
-      formattedNumber: formattedNum,
-      nombre: formData.nombre.trim(),
-      telefono: formData.telefono.trim(),
-      countryCode: formData.countryCode,
-      createdAt: new Date().toISOString(),
-      status: options?.andShareWhatsApp ? 'delivered' : 'issued',
-    };
-
-    setTickets((prev) => [newTicket, ...prev]);
-    setTicketConfig((prev) => ({
-      ...prev,
-      nextNumber: currentNum + 1,
-    }));
-
-    // Automatically register participant into the active raffle session
-    onSyncTicketsToParticipants([newTicket], ticketConfig);
-
-    setLastEmittedNotification(newTicket);
-    success(
-      `Boleto ${ticketConfig.numberPrefix}${formattedNum} emitido y registrado automáticamente en Participantes.`
-    );
-
-    if (options?.andShareWhatsApp) {
-      setVerifyModalTicket(newTicket);
+    if (!sessionId) {
+      error('No hay una sesión de sorteo activa para emitir boletos.');
+      return;
     }
 
-    setFormData({
-      nombre: '',
-      telefono: '',
-      countryCode: formData.countryCode,
-    });
+    try {
+      const res = await emitTicketApi(sessionId, {
+        nombre: formData.nombre.trim(),
+        telefono: formData.telefono.trim(),
+        countryCode: formData.countryCode,
+        status: options?.andShareWhatsApp ? 'delivered' : 'issued',
+        requestedNumber: ticketConfig.nextNumber,
+      });
+
+      const createdTicket = res.ticket;
+      setTickets((prev) => [createdTicket, ...prev]);
+      setTicketConfig((prev) => ({
+        ...prev,
+        nextNumber: res.nextNumber,
+      }));
+      onSyncTicketsToParticipants([createdTicket], ticketConfig);
+
+      setLastEmittedNotification(createdTicket);
+      success(
+        `Boleto ${ticketConfig.numberPrefix}${createdTicket.formattedNumber} emitido (QR ${createdTicket.verificationCode}) y registrado en Participantes.`
+      );
+
+      if (options?.andShareWhatsApp) {
+        setVerifyModalTicket(createdTicket);
+      }
+
+      setFormData({
+        nombre: '',
+        telefono: '',
+        countryCode: formData.countryCode,
+      });
+    } catch (err: any) {
+      error(err?.message || 'No se pudo emitir el boleto en el servidor.');
+    }
   };
 
   const handleResetFields = () => {
@@ -142,7 +158,7 @@ export default function TicketsView({
   const handleResetTo0001 = () => {
     confirm({
       title: '¿Reiniciar correlativo a 0001?',
-      message: 'El próximo boleto que emitas volverá a iniciar desde el número 0001. Los boletos ya emitidos no se borrarán.',
+      message: 'El próximo boleto que emitas volverá a iniciar desde el número 0001 si está libre. Los boletos ya emitidos no se borrarán.',
       confirmText: 'Reiniciar a 0001',
       cancelText: 'Cancelar',
       variant: 'warning',
@@ -181,71 +197,120 @@ export default function TicketsView({
   };
 
   const handleDeleteTicket = (ticketId: string) => {
+    if (!sessionId) return;
     confirm({
       title: '¿Eliminar boleto emitido?',
       message: 'Este boleto también será retirado de la lista de participantes del sorteo activo.',
       confirmText: 'Eliminar Boleto',
       cancelText: 'Cancelar',
       variant: 'danger',
-      onConfirm: () => {
-        setTickets((prev) => prev.filter((t) => t.id !== ticketId));
-        onDeleteTicketParticipant(ticketId);
-        success('Boleto eliminado y sincronizado con Participantes.');
+      onConfirm: async () => {
+        try {
+          await deleteTicketApi(sessionId, ticketId);
+          setTickets((prev) => prev.filter((t) => t.id !== ticketId));
+          onDeleteTicketParticipant(ticketId);
+          success('Boleto eliminado y sincronizado con Participantes.');
+        } catch (err: any) {
+          error(err?.message || 'No se pudo eliminar el boleto.');
+        }
       },
     });
   };
 
-  const handleClearAllTickets = () => {
-    setTickets([]);
-    setTicketConfig((prev) => ({ ...prev, nextNumber: 1 }));
-    setFormData({ nombre: '', telefono: '', countryCode: '+51' });
-    onClearTicketParticipants();
-    success('Todos los boletos emitidos fueron eliminados y el correlativo volvió a 0001.');
+  const handleClearAllTickets = async () => {
+    if (!sessionId || isOperator) return;
+    try {
+      await clearSessionTicketsApi(sessionId);
+      setTickets([]);
+      setTicketConfig((prev) => ({ ...prev, nextNumber: 1 }));
+      setFormData({ nombre: '', telefono: '', countryCode: '+51' });
+      onClearTicketParticipants();
+      success('Todos los boletos emitidos fueron eliminados y el correlativo volvió a 0001.');
+    } catch (err: any) {
+      error(err?.message || 'No se pudieron limpiar los boletos.');
+    }
   };
 
-  const handleAddBatchTickets = (newTickets: Ticket[], newNextNumber: number) => {
-    setTickets((prev) => [...newTickets, ...prev]);
-    setTicketConfig((prev) => ({ ...prev, nextNumber: newNextNumber }));
-    onSyncTicketsToParticipants(newTickets, ticketConfig);
-    success(`${newTickets.length} boletos emitidos en lote y agregados automáticamente a Participantes.`);
+  const handleAddBatchTickets = async (newTickets: Ticket[], _newNextNumber: number) => {
+    if (!sessionId) return;
+    try {
+      const res = await emitBatchTicketsApi(
+        sessionId,
+        newTickets.map((t) => ({
+          nombre: t.nombre,
+          telefono: t.telefono,
+          countryCode: t.countryCode,
+          status: t.status === 'delivered' ? 'delivered' : 'issued',
+        }))
+      );
+      setTickets((prev) =>
+        [...res.importedTickets, ...prev].sort((a, b) => b.ticketNumber - a.ticketNumber)
+      );
+      setTicketConfig((prev) => ({ ...prev, nextNumber: res.nextNumber }));
+      onSyncTicketsToParticipants(res.importedTickets, ticketConfig);
+      success(`${res.importedTickets.length} boletos emitidos en lote con QR único y sincronizados.`);
+    } catch (err: any) {
+      error(err?.message || 'Error al emitir boletos en lote.');
+    }
   };
 
-  const handleMarkTicketDelivered = (ticketId: string) => {
-    setTickets((prev) =>
-      prev.map((t) => (t.id === ticketId ? { ...t, status: 'delivered' } : t))
-    );
-    onUpdateTicketParticipantStatus(ticketId, 'delivered');
+  const handleMarkTicketDelivered = async (ticketId: string) => {
+    if (!sessionId) return;
+    try {
+      await updateTicketStatusApi(sessionId, ticketId, 'delivered');
+      setTickets((prev) =>
+        prev.map((t) => (t.id === ticketId ? { ...t, status: 'delivered' } : t))
+      );
+      onUpdateTicketParticipantStatus(ticketId, 'delivered');
+    } catch (err: any) {
+      error(err?.message || 'No se pudo actualizar el estado del boleto.');
+    }
   };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file) return;
+    if (!file || !sessionId) return;
 
     setIsImporting(true);
     try {
-      const result = await importTicketsFromFile(file, tickets, ticketConfig);
-      if (result.importedTickets.length > 0) {
+      const parsed = await importTicketsFromFile(file, tickets, ticketConfig);
+      if (parsed.importedTickets.length === 0) {
+        warning(
+          `Todos los boletos del archivo (${parsed.skippedDuplicates}) ya estaban registrados en esta sesión.`
+        );
+        return;
+      }
+
+      const res = await emitBatchTicketsApi(
+        sessionId,
+        parsed.importedTickets.map((t) => ({
+          ticketNumber: t.ticketNumber,
+          nombre: t.nombre,
+          telefono: t.telefono,
+          countryCode: t.countryCode,
+          status: t.status === 'delivered' ? 'delivered' : 'issued',
+          createdAt: t.createdAt,
+        }))
+      );
+
+      if (res.importedTickets.length > 0) {
         setTickets((prev) =>
-          [...result.importedTickets, ...prev].sort((a, b) => b.ticketNumber - a.ticketNumber)
+          [...res.importedTickets, ...prev].sort((a, b) => b.ticketNumber - a.ticketNumber)
         );
         setTicketConfig((prev) => ({
           ...prev,
-          nextNumber: Math.max(prev.nextNumber, result.nextNumber),
+          nextNumber: Math.max(prev.nextNumber, res.nextNumber),
         }));
-        onSyncTicketsToParticipants(result.importedTickets, ticketConfig);
+        onSyncTicketsToParticipants(res.importedTickets, ticketConfig);
 
-        const dupMsg =
-          result.skippedDuplicates > 0
-            ? ` (${result.skippedDuplicates} ya existían y se omitieron)`
-            : '';
+        const totalSkipped = parsed.skippedDuplicates + res.skippedDuplicates;
+        const dupMsg = totalSkipped > 0 ? ` (${totalSkipped} duplicados omitidos)` : '';
         success(
-          `Se importaron ${result.importedTickets.length} boletos y se sincronizaron con Participantes${dupMsg}. Próximo correlativo: ${padTicketNumber(result.nextNumber, ticketConfig.numberPadding)}.`
+          `Se importaron ${res.importedTickets.length} boletos en SQLite con QR único${dupMsg}. Próximo correlativo: ${padTicketNumber(res.nextNumber, ticketConfig.numberPadding)}.`
         );
       } else {
-        warning(
-          `Todos los boletos del archivo (${result.skippedDuplicates}) ya estaban registrados en esta sesión.`
-        );
+        warning('Todos los boletos del archivo ya existían en la base de datos.');
       }
     } catch (err: any) {
       error(err?.message || 'No se pudo importar el archivo de boletos.');
@@ -281,7 +346,7 @@ export default function TicketsView({
               </span>
             </div>
             <p className="text-xs sm:text-sm text-slate-500">
-              Cada boleto emitido se sincroniza automáticamente con la lista de Participantes del sorteo activo.
+              Correlativo atómico en servidor con QR verificable y sincronización automática con Participantes.
             </p>
           </div>
         </div>
@@ -312,7 +377,7 @@ export default function TicketsView({
             <span>Emisión por Lote</span>
           </button>
 
-          {prizes.length > 0 && (
+          {!isOperator && prizes.length > 0 && (
             <button
               onClick={handleSyncPrizesFromRaffle}
               className="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
@@ -323,24 +388,28 @@ export default function TicketsView({
             </button>
           )}
 
-          <button
-            onClick={() => setIsSettingsOpen(true)}
-            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
-          >
-            <Sliders className="w-4 h-4" />
-            <span>Diseño del Boleto</span>
-          </button>
+          {!isOperator && (
+            <button
+              onClick={() => setIsSettingsOpen(true)}
+              className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <Sliders className="w-4 h-4" />
+              <span>Diseño del Boleto</span>
+            </button>
+          )}
 
-          <button
-            onClick={handleResetTo0001}
-            className="px-2.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 rounded-xl text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
-            title="Reiniciar numeración correlativa al 0001"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>0001</span>
-          </button>
+          {!isOperator && (
+            <button
+              onClick={handleResetTo0001}
+              className="px-2.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 rounded-xl text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
+              title="Reiniciar numeración correlativa al 0001"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>0001</span>
+            </button>
+          )}
 
-          {tickets.length > 0 && onNextStep && (
+          {!isOperator && tickets.length > 0 && onNextStep && (
             <button
               onClick={onNextStep}
               className="px-3.5 py-2 rounded-xl text-white text-xs font-bold flex items-center gap-1.5 shadow-xs hover:opacity-95 transition cursor-pointer"
@@ -362,14 +431,19 @@ export default function TicketsView({
             </div>
             <div className="text-xs sm:text-sm">
               <p className="font-extrabold text-amber-950">
-                ¡Boleto guardado y sincronizado!{' '}
+                ¡Boleto guardado con QR!{' '}
                 <span className="font-mono text-[#b45309] font-black">
                   {ticketConfig.numberPrefix}
                   {lastEmittedNotification.formattedNumber}
                 </span>
+                {lastEmittedNotification.verificationCode && (
+                  <span className="ml-2 text-[11px] font-mono bg-amber-100 px-2 py-0.5 rounded text-amber-900">
+                    {lastEmittedNotification.verificationCode}
+                  </span>
+                )}
               </p>
               <p className="text-amber-800 text-xs">
-                Participante: <strong className="text-amber-950">{lastEmittedNotification.nombre}</strong> • Ya está listo para participar en el sorteo.
+                Participante: <strong className="text-amber-950">{lastEmittedNotification.nombre}</strong> • Ya está registrado en el servidor.
               </p>
             </div>
           </div>
