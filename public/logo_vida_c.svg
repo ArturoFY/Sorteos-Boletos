@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="500" height="500">
+  <defs>
+    <!-- Metallic Gold Outer Gradient -->
+    <linearGradient id="goldRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#edd58c" />
+      <stop offset="25%" stop-color="#b88628" />
+      <stop offset="50%" stop-color="#fdf0b8" />
+      <stop offset="75%" stop-color="#a6721d" />
+      <stop offset="100%" stop-color="#e2bf65" />
+    </linearGradient>
+
+    <linearGradient id="goldRingInner" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fff2b2" />
+      <stop offset="35%" stop-color="#c99738" />
+      <stop offset="70%" stop-color="#7a4e0a" />
+      <stop offset="100%" stop-color="#f8df93" />
+    </linearGradient>
+
+    <!-- Orange fruit 3D gradient -->
+    <radialGradient id="orangeGrad" cx="35%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#ffb833" />
+      <stop offset="40%" stop-color="#ff7a00" />
+      <stop offset="85%" stop-color="#e8590c" />
+      <stop offset="100%" stop-color="#b53302" />
+    </radialGradient>
+
+    <!-- Leaf gradient -->
+    <linearGradient id="leafGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#70db48" />
+      <stop offset="50%" stop-color="#38a169" />
+      <stop offset="100%" stop-color="#1e5c36" />
+    </linearGradient>
+
+    <!-- Soft drop shadow -->
+    <filter id="logoShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#000000" flood-opacity="0.35" />
+    </filter>
+    
+    <filter id="fruitShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="2" dy="5" stdDeviation="6" flood-color="#000000" flood-opacity="0.4" />
+    </filter>
+  </defs>
+
+  <!-- SOLID WHITE INTERIOR DISC (As requested: inside of circle is pure white) -->
+  <circle cx="250" cy="250" r="172" fill="#ffffff" />
+
+  <!-- Metallic Gold Ring -->
+  <g filter="url(#logoShadow)">
+    <!-- Outer thick gold circle border -->
+    <circle cx="250" cy="250" r="185" fill="none" stroke="url(#goldRingGrad)" stroke-width="26" />
+    <!-- Inner accent ring border -->
+    <circle cx="250" cy="250" r="172" fill="none" stroke="url(#goldRingInner)" stroke-width="3" opacity="0.95" />
+    <!-- Outer rim line -->
+    <circle cx="250" cy="250" r="198" fill="none" stroke="#784e10" stroke-width="1.5" opacity="0.6" />
+  </g>
+
+  <!-- Center Artwork (Inside the white circle) -->
+  <g transform="translate(0, 5)">
+    <!-- Leaf on top of orange -->
+    <path d="M 235 198 C 215 180, 245 160, 275 168 C 285 185, 260 205, 235 198 Z" 
+          fill="url(#leafGrad)" />
+    <path d="M 240 195 Q 255 185 272 170" 
+          fill="none" stroke="#a3e635" stroke-width="2" opacity="0.8" />
+
+    <!-- Citrus Orange Fruit -->
+    <circle cx="250" cy="246" r="46" fill="url(#orangeGrad)" filter="url(#fruitShadow)" />
+    
+    <!-- Subtle shine on orange -->
+    <ellipse cx="236" cy="230" rx="16" ry="10" fill="#ffffff" opacity="0.35" transform="rotate(-20 236 230)" />
+  </g>
+
+  <!-- Typography "Vida C Plus" with white stroke and bold serif -->
+  <g text-anchor="middle" font-family="'Playfair Display', Georgia, serif" font-weight="900" font-size="52">
+    <!-- "Vida" -->
+    <text x="175" y="262" fill="none" stroke="#ffffff" stroke-width="6" stroke-linejoin="round">Vida</text>
+    <text x="175" y="262" fill="#2d2d2d">Vida</text>
+
+    <!-- "C" in center (pure white with subtle outline) -->
+    <text x="250" y="264" fill="none" stroke="#d9480f" stroke-width="4" stroke-linejoin="round">C</text>
+    <text x="250" y="264" fill="#ffffff" font-size="55">C</text>
+
+    <!-- "Plus" -->
+    <text x="335" y="262" fill="none" stroke="#ffffff" stroke-width="6" stroke-linejoin="round">Plus</text>
+    <text x="335" y="262" fill="#2d2d2d">Plus</text>
+  </g>
+</svg>

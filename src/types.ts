@@ -1,4 +1,6 @@
-export type Participant = Record<string, any> & { _id?: string };
+import type { Ticket, TicketConfig } from './types/ticket';
+
+export type Participant = Record<string, any> & { _id?: string; _ticketId?: string };
 
 export interface Prize {
   id: string;
@@ -40,6 +42,8 @@ export interface RaffleSession {
   prizes: Prize[];
   winners: WinnerRecord[];
   config: RaffleConfig;
+  tickets?: Ticket[];
+  ticketConfig?: TicketConfig | null;
 }
 
 export interface LiveScreenState {

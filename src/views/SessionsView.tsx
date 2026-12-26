@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { RaffleSession, Participant, Prize, WinnerRecord, RaffleConfig, Customization } from '../types';
+import type { Ticket, TicketConfig } from '../types/ticket';
 import { FolderOpen, Plus, Save, Trash2, Calendar, Users, Gift, Trophy, Play } from 'lucide-react';
 import { useNotification } from '../context/NotificationContext';
 
@@ -12,11 +13,14 @@ interface SessionsViewProps {
     prizes: Prize[];
     winners: WinnerRecord[];
     config: RaffleConfig;
+    tickets: Ticket[];
+    ticketConfig: TicketConfig;
   };
   onLoadSession: (session: RaffleSession) => void;
   onNewSession: () => void;
   onUpdateSession: (id: string, data: any) => void;
   onSaveNewSession: (session: RaffleSession) => void;
+  onDeleteSession?: (id: string) => void;
   activeSessionId: string | null;
   customization: Customization;
   onNextStep?: () => void;
@@ -30,6 +34,7 @@ export default function SessionsView({
   onNewSession,
   onUpdateSession,
   onSaveNewSession,
+  onDeleteSession,
   activeSessionId,
   customization,
   onNextStep
@@ -53,6 +58,8 @@ export default function SessionsView({
       prizes: currentData.prizes,
       winners: currentData.winners,
       config: currentData.config,
+      tickets: currentData.tickets,
+      ticketConfig: currentData.ticketConfig,
     };
 
     onSaveNewSession(newSession);
@@ -76,7 +83,11 @@ export default function SessionsView({
       cancelText: 'Cancelar',
       variant: 'danger',
       onConfirm: () => {
-        setSessions(prev => prev.filter(s => s.id !== id));
+        if (onDeleteSession) {
+          onDeleteSession(id);
+        } else {
+          setSessions(prev => prev.filter(s => s.id !== id));
+        }
         success(`Sorteo "${name}" eliminado.`);
       }
     });

@@ -25,14 +25,18 @@ export default function PasswordModal({
 }: PasswordModalProps) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [isVerifying, setIsVerifying] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isVerifying) return;
     setError(null);
+    setIsVerifying(true);
 
-    const isValid = verifyCurrentAdminPassword(password, userEmail);
+    const isValid = await verifyCurrentAdminPassword(password);
+    setIsVerifying(false);
 
     if (isValid) {
       setPassword('');

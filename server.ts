@@ -1,9 +1,18 @@
+import 'dotenv/config';
 import express from 'express';
 import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { WebSocketServer, WebSocket } from 'ws';
-import { createServer as createViteServer } from 'vite';
+import { createApiRouter } from './server/api.ts';
+import {
+  getSessionEmailFromToken,
+  parseCookies,
+  requireAuth,
+  seedDefaultUsers,
+  SESSION_COOKIE_NAME,
+} from './server/auth.ts';
+import { getDbPath } from './server/db.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -62,13 +71,20 @@ function broadcastPresence(roomCode: string) {
 }
 
 async function startServer() {
+  seedDefaultUsers();
+
   const app = express();
   const server = http.createServer(app);
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT) || 3000;
 
-  app.use(express.json({ limit: '5mb' }));
+  // Respect X-Forwarded-Proto / X-Forwarded-For behind Apache2 / reverse proxy
+  app.set('trust proxy', 1);
+  app.use(express.json({ limit: '25mb' }));
 
-  // REST fallback endpoints for screen sharing state
+  // Mount REST API (auth, sessions, tickets, settings, health)
+  app.use('/api', createApiRouter());
+
+  // Public REST endpoint for screen viewers (TV/Projector)
   app.get('/api/screen/:roomCode', (req, res) => {
     const code = normalizeRoomCode(req.params.roomCode);
     if (!code) {
@@ -92,7 +108,8 @@ async function startServer() {
     });
   });
 
-  app.post('/api/screen/:roomCode', (req, res) => {
+  // Authenticated REST endpoint for screen host updates
+  app.post('/api/screen/:roomCode', requireAuth, (req, res) => {
     const code = normalizeRoomCode(req.params.roomCode);
     if (!code) {
       res.status(400).json({ error: 'Invalid room code' });
@@ -126,6 +143,16 @@ async function startServer() {
     try {
       const url = new URL(request.url || '', `http://${request.headers.host}`);
       if (url.pathname === '/ws-screen') {
+        const role = url.searchParams.get('role') === 'host' ? 'host' : 'viewer';
+        if (role === 'host') {
+          const cookies = parseCookies(request.headers.cookie);
+          const email = getSessionEmailFromToken(cookies[SESSION_COOKIE_NAME]);
+          if (!email) {
+            socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+            socket.destroy();
+            return;
+          }
+        }
         wss.handleUpgrade(request, socket, head, (ws) => {
           wss.emit('connection', ws, request);
         });
@@ -165,7 +192,7 @@ async function startServer() {
     ws.on('message', (raw) => {
       try {
         const msg = JSON.parse(String(raw));
-        if (msg.type === 'state:update' && msg.state) {
+        if (msg.type === 'state:update' && msg.state && role === 'host') {
           room.state = msg.state;
           room.updatedAt = Date.now();
 
@@ -202,6 +229,7 @@ async function startServer() {
   });
 
   if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -217,7 +245,19 @@ async function startServer() {
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`Server listening on http://0.0.0.0:${PORT}`);
+    console.log(`SQLite database: ${getDbPath()}`);
   });
+
+  const shutdown = () => {
+    console.log('Shutting down server gracefully...');
+    wss.close();
+    server.close(() => {
+      process.exit(0);
+    });
+  };
+
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
 }
 
 startServer();

@@ -12,7 +12,8 @@ import {
   X,
   Sparkles,
   Trophy,
-  Lock
+  Lock,
+  Ticket
 } from 'lucide-react';
 import { Customization } from '../types';
 
@@ -37,6 +38,7 @@ interface SidebarProps {
   isMobileOpen: boolean;
   setIsMobileOpen: (open: boolean) => void;
   stats?: {
+    ticketsCount: number;
     participantsCount: number;
     prizesCount: number;
     winnersCount: number;
@@ -62,6 +64,13 @@ export default function Sidebar({
       label: 'Mis Sorteos', 
       shortLabel: 'Sorteos',
       icon: FolderOpen 
+    },
+    { 
+      id: 'tickets', 
+      label: 'Boletos', 
+      shortLabel: 'Boletos',
+      icon: Ticket,
+      badgeCount: stats?.ticketsCount
     },
     { 
       id: 'participants', 

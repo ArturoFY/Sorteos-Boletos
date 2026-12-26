@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Lock, Mail, Eye, EyeOff, ShieldCheck, Sparkles, AlertCircle, ArrowRight, Tv } from 'lucide-react';
-import { verifyCredentials, saveAuthSession } from '../utils/auth';
+import { loginWithCredentials } from '../utils/auth';
 import { Customization } from '../types';
 
 interface LoginViewProps {
@@ -19,7 +19,7 @@ export default function LoginView({ onLoginSuccess, onEnterScreenMode, customiza
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -33,17 +33,13 @@ export default function LoginView({ onLoginSuccess, onEnterScreenMode, customiza
     }
 
     setIsLoading(true);
-
-    setTimeout(() => {
-      const isValid = verifyCredentials(email, password);
-      if (isValid) {
-        saveAuthSession(email, remember);
-        onLoginSuccess(email.trim().toLowerCase());
-      } else {
-        setError('Credenciales inválidas. Verifica tu correo y contraseña.');
-        setIsLoading(false);
-      }
-    }, 350);
+    const result = await loginWithCredentials(email, password, remember);
+    if (result.ok && result.email) {
+      onLoginSuccess(result.email);
+    } else {
+      setError(result.error || 'Credenciales inválidas. Verifica tu correo y contraseña.');
+      setIsLoading(false);
+    }
   };
 
   const handleConnectScreen = (e: React.FormEvent) => {

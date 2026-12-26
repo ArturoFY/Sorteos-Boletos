@@ -11,7 +11,8 @@ import {
   Minimize, 
   ChevronRight,
   Lock,
-  Tv
+  Tv,
+  Ticket
 } from 'lucide-react';
 import { Customization, RaffleSession } from '../types';
 
@@ -22,12 +23,14 @@ interface TopHeaderProps {
   onToggleSidebar: () => void;
   isSidebarCollapsed: boolean;
   activeSession: RaffleSession | undefined;
+  ticketsCount: number;
   participantsCount: number;
   prizesCount: number;
   winnersCount: number;
   customization: Customization;
   onOpenShareScreen?: () => void;
   viewerCount?: number;
+  isSyncing?: boolean;
 }
 
 export default function TopHeader({
@@ -37,12 +40,14 @@ export default function TopHeader({
   onToggleSidebar,
   isSidebarCollapsed,
   activeSession,
+  ticketsCount,
   participantsCount,
   prizesCount,
   winnersCount,
   customization,
   onOpenShareScreen,
   viewerCount = 0,
+  isSyncing = false,
 }: TopHeaderProps) {
   const [isFullscreen, setIsFullscreen] = React.useState(false);
 
@@ -72,6 +77,12 @@ export default function TopHeader({
       name: 'Sorteos',
       isReady: Boolean(activeSession),
       icon: FolderOpen,
+    },
+    {
+      id: 'tickets',
+      name: 'Boletos',
+      isReady: ticketsCount > 0,
+      icon: Ticket,
     },
     {
       id: 'participants',
@@ -121,6 +132,11 @@ export default function TopHeader({
           ) : (
             <span className="text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md font-medium">
               Sin guardar
+            </span>
+          )}
+          {isSyncing && (
+            <span className="text-[11px] text-indigo-600 font-semibold animate-pulse">
+              Guardando...
             </span>
           )}
         </div>

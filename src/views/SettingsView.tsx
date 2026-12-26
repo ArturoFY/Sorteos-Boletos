@@ -40,7 +40,7 @@ export default function SettingsView({
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
-  const handleUpdatePassword = (e: React.FormEvent) => {
+  const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!newPassword || newPassword.length < 6) {
@@ -53,10 +53,14 @@ export default function SettingsView({
     }
 
     if (userEmail) {
-      updateCustomPassword(userEmail, newPassword);
-      success('Contraseña actualizada correctamente. La nueva clave ya está activa.', 'Seguridad');
-      setNewPassword('');
-      setConfirmPassword('');
+      const result = await updateCustomPassword(newPassword);
+      if (result.ok) {
+        success('Contraseña actualizada correctamente en el servidor.', 'Seguridad');
+        setNewPassword('');
+        setConfirmPassword('');
+      } else {
+        error(result.error || 'No se pudo actualizar la contraseña.');
+      }
     }
   };
 

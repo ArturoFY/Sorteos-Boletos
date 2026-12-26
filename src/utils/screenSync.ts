@@ -191,6 +191,7 @@ export class ScreenSyncHost {
     // 3. HTTP POST fallback if WebSocket is still connecting
     fetch(`/api/screen/${encodeURIComponent(this.roomCode)}`, {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ state }),
     })

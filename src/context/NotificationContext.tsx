@@ -99,13 +99,13 @@ export function NotificationProvider({
     setConfirmModal(options);
   }, []);
 
-  const handleModalConfirm = () => {
+  const handleModalConfirm = async () => {
     if (!confirmModal) return;
 
     if (confirmModal.requiresPassword) {
       const isValid = confirmModal.expectedPassword
         ? passwordInput === confirmModal.expectedPassword
-        : verifyCurrentAdminPassword(passwordInput);
+        : await verifyCurrentAdminPassword(passwordInput);
       if (!isValid) {
         setPasswordError('Contraseña incorrecta. Acción cancelada.');
         return;

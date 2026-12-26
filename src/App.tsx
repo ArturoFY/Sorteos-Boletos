@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
-import localforage from 'localforage';
 import { Participant, RaffleConfig, Customization, WinnerRecord, Prize, RaffleSession, LiveScreenState } from './types';
+import { DEFAULT_TICKET_CONFIG, Ticket, TicketConfig } from './types/ticket';
 import { getParticipantName } from './utils/participantHelpers';
 import Sidebar from './components/Sidebar';
 import TopHeader from './components/TopHeader';
@@ -12,13 +12,40 @@ import SettingsView from './views/SettingsView';
 import RaffleView from './views/RaffleView';
 import HistoryView from './views/HistoryView';
 import SessionsView from './views/SessionsView';
+import TicketsView, { ticketToParticipant } from './views/TicketsView';
 import LoginView from './views/LoginView';
 import DisplayScreenView from './views/DisplayScreenView';
-import { getAuthSession, clearAuthSession } from './utils/auth';
+import { fetchAuthSession, logoutSession } from './utils/auth';
+import {
+  createOrSaveSessionApi,
+  deleteSessionApi,
+  fetchAppState,
+  resetAllDataApi,
+  saveActiveSessionIdApi,
+  saveCustomizationApi,
+  updateSessionApi,
+} from './utils/api';
 import { getOrCreateRoomCode, regenerateRoomCode, ScreenSyncHost } from './utils/screenSync';
 import { NotificationProvider, useNotification } from './context/NotificationContext';
 
 const DEFAULT_FONT = "'Baloo 2', 'Baloo', cursive, sans-serif";
+const DEFAULT_CUSTOMIZATION: Customization = {
+  primaryColor: '#4f46e5',
+  secondaryColor: '#818cf8',
+  backgroundColor: '#f8fafc',
+  textColor: '#0f172a',
+  fontFamily: DEFAULT_FONT,
+  logoUrl: null,
+};
+
+function createDefaultRaffleConfig(): RaffleConfig {
+  return {
+    selectedColumns: ['N° Boleto', 'Teléfono'],
+    sensitiveColumns: ['Teléfono'],
+    seed: Math.random().toString(36).substring(2, 10),
+    winningAttempt: 1,
+  };
+}
 
 interface MainAppContentProps {
   customization: Customization;
@@ -27,12 +54,20 @@ interface MainAppContentProps {
 
 function MainAppContent({ customization, setCustomization }: MainAppContentProps) {
   const { success, error } = useNotification();
-  const [isLoaded, setIsLoaded] = useState(false);
+  const [isAuthChecked, setIsAuthChecked] = useState(false);
+  const [isDataLoaded, setIsDataLoaded] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [currentTab, setCurrentTab] = useState('sessions');
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('isSidebarCollapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [isMobileOpen, setIsMobileOpen] = useState<boolean>(false);
+  const [isSyncing, setIsSyncing] = useState<boolean>(false);
 
   // Screen viewer mode (?pantalla=CODE or selected from LoginView)
   const [viewerRoomCode, setViewerRoomCode] = useState<string | null>(() => {
@@ -57,106 +92,127 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
   const [columns, setColumns] = useState<string[]>([]);
   const [prizes, setPrizes] = useState<Prize[]>([]);
   const [winners, setWinners] = useState<WinnerRecord[]>([]);
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [ticketConfig, setTicketConfig] = useState<TicketConfig>(DEFAULT_TICKET_CONFIG);
+  const [config, setConfig] = useState<RaffleConfig>(createDefaultRaffleConfig);
 
-  const [config, setConfig] = useState<RaffleConfig>({
-    selectedColumns: [],
-    sensitiveColumns: [],
-    seed: Math.random().toString(36).substring(2, 10),
-    winningAttempt: 1,
-  });
+  const syncTimerRef = useRef<number | null>(null);
+  const customizationTimerRef = useRef<number | null>(null);
+  const skipNextSessionSyncRef = useRef<boolean>(false);
 
+  const applySessionToState = useCallback((session: RaffleSession) => {
+    skipNextSessionSyncRef.current = true;
+    setRawParticipants(session.participants || []);
+    setColumns(session.columns || []);
+    setPrizes(session.prizes || []);
+    setWinners(session.winners || []);
+    setConfig(session.config || createDefaultRaffleConfig());
+    setTickets(session.tickets || []);
+    setTicketConfig({
+      ...DEFAULT_TICKET_CONFIG,
+      ...(session.ticketConfig || {}),
+    });
+    setActiveSessionId(session.id);
+  }, []);
+
+  // 1. Check server-side authentication on startup
   useEffect(() => {
-    const loadData = async () => {
-      try {
-        const savedSessions = await localforage.getItem<RaffleSession[]>('sessions');
-        if (savedSessions) setSessions(savedSessions);
-
-        const savedActiveSessionId = await localforage.getItem<string | null>('activeSessionId');
-        if (savedActiveSessionId !== null) setActiveSessionId(savedActiveSessionId);
-
-        const savedParticipants = await localforage.getItem<Participant[]>('rawParticipants');
-        if (savedParticipants) setRawParticipants(savedParticipants);
-
-        const savedColumns = await localforage.getItem<string[]>('columns');
-        if (savedColumns) setColumns(savedColumns);
-
-        const savedPrizes = await localforage.getItem<Prize[]>('prizes');
-        if (savedPrizes) setPrizes(savedPrizes);
-
-        const savedWinners = await localforage.getItem<WinnerRecord[]>('winners');
-        if (savedWinners) setWinners(savedWinners);
-
-        const savedConfig = await localforage.getItem<RaffleConfig>('config');
-        if (savedConfig) setConfig(savedConfig);
-
-        const savedCustomization = await localforage.getItem<Customization>('customization');
-        if (savedCustomization) {
-          if (!savedCustomization.fontFamily || savedCustomization.fontFamily === 'Inter') {
-            savedCustomization.fontFamily = DEFAULT_FONT;
-          }
-          setCustomization(savedCustomization);
-        }
-
-        const savedSidebarCollapsed = await localforage.getItem<boolean>('isSidebarCollapsed');
-        if (savedSidebarCollapsed !== null) setIsSidebarCollapsed(savedSidebarCollapsed);
-
-        const session = getAuthSession();
-        if (session) {
-          setIsAuthenticated(true);
-          setUserEmail(session.email);
-        }
-      } catch (err) {
-        console.error("Error loading data from localforage", err);
-      } finally {
-        setIsLoaded(true);
+    let active = true;
+    fetchAuthSession().then((session) => {
+      if (!active) return;
+      if (session.authenticated && session.email) {
+        setIsAuthenticated(true);
+        setUserEmail(session.email);
       }
+      setIsAuthChecked(true);
+    });
+    return () => {
+      active = false;
     };
-    loadData();
-  }, [setCustomization]);
+  }, []);
 
+  // 2. Load full state from SQLite API once authenticated
   useEffect(() => {
-    if (isLoaded) localforage.setItem('sessions', sessions);
-  }, [sessions, isLoaded]);
+    if (!isAuthenticated || viewerRoomCode) return;
 
-  useEffect(() => {
-    if (isLoaded) localforage.setItem('activeSessionId', activeSessionId);
-  }, [activeSessionId, isLoaded]);
+    let active = true;
+    setIsDataLoaded(false);
 
-  useEffect(() => {
-    if (isLoaded) localforage.setItem('rawParticipants', rawParticipants);
-  }, [rawParticipants, isLoaded]);
+    fetchAppState()
+      .then(async (state) => {
+        if (!active) return;
 
-  useEffect(() => {
-    if (isLoaded) localforage.setItem('columns', columns);
-  }, [columns, isLoaded]);
+        if (state.customization) {
+          const loadedCust = { ...DEFAULT_CUSTOMIZATION, ...state.customization };
+          if (!loadedCust.fontFamily || loadedCust.fontFamily === 'Inter') {
+            loadedCust.fontFamily = DEFAULT_FONT;
+          }
+          setCustomization(loadedCust);
+        }
 
-  useEffect(() => {
-    if (isLoaded) localforage.setItem('prizes', prizes);
-  }, [prizes, isLoaded]);
+        if (state.sessions && state.sessions.length > 0) {
+          setSessions(state.sessions);
+          const target =
+            state.sessions.find((s) => s.id === state.activeSessionId) || state.sessions[0];
+          if (target) {
+            applySessionToState(target);
+          }
+        } else {
+          // Bootstrap an initial default session in SQLite so emitted tickets persist immediately
+          const initialSession: RaffleSession = {
+            id: `session-${Date.now()}`,
+            name: 'Sorteo Anual Vida C Plus',
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+            participants: [],
+            columns: ['N° Boleto', 'Nombre', 'Teléfono', 'Estado', 'Fecha'],
+            prizes: [],
+            winners: [],
+            config: createDefaultRaffleConfig(),
+            tickets: [],
+            ticketConfig: DEFAULT_TICKET_CONFIG,
+          };
+          const saved = await createOrSaveSessionApi(initialSession);
+          await saveActiveSessionIdApi(saved.id);
+          if (!active) return;
+          setSessions([saved]);
+          applySessionToState(saved);
+        }
+      })
+      .catch((err) => {
+        console.error('Error loading state from server:', err);
+        error('No se pudo cargar los datos desde el servidor.');
+      })
+      .finally(() => {
+        if (active) setIsDataLoaded(true);
+      });
 
-  useEffect(() => {
-    if (isLoaded) localforage.setItem('winners', winners);
-  }, [winners, isLoaded]);
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, viewerRoomCode, applySessionToState, setCustomization, error]);
 
+  // Persist sidebar preference locally
   useEffect(() => {
-    if (isLoaded) localforage.setItem('config', config);
-  }, [config, isLoaded]);
+    try {
+      localStorage.setItem('isSidebarCollapsed', String(isSidebarCollapsed));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [isSidebarCollapsed]);
 
+  // 3. Auto-sync active session changes to SQLite (debounced)
   useEffect(() => {
-    if (isLoaded) localforage.setItem('customization', customization);
-  }, [customization, isLoaded]);
+    if (!isAuthenticated || !isDataLoaded || !activeSessionId) return;
 
-  useEffect(() => {
-    if (isLoaded) localforage.setItem('isSidebarCollapsed', isSidebarCollapsed);
-  }, [isSidebarCollapsed, isLoaded]);
+    if (skipNextSessionSyncRef.current) {
+      skipNextSessionSyncRef.current = false;
+      return;
+    }
 
-  // Auto-synchronize active session when participants, columns, prizes, winners, or config change
-  useEffect(() => {
-    if (!isLoaded || !activeSessionId) return;
-    setSessions(prev => {
-      const exists = prev.some(s => s.id === activeSessionId);
-      if (!exists) return prev;
-      return prev.map(s =>
+    const updatedAt = new Date().toISOString();
+    setSessions((prev) =>
+      prev.map((s) =>
         s.id === activeSessionId
           ? {
               ...s,
@@ -165,14 +221,77 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
               prizes,
               winners,
               config,
-              updatedAt: new Date().toISOString(),
+              tickets,
+              ticketConfig,
+              updatedAt,
             }
           : s
-      );
-    });
-  }, [isLoaded, activeSessionId, rawParticipants, columns, prizes, winners, config]);
+      )
+    );
 
-  // Fast, lightweight participant masking without blocking the main thread with AES
+    if (syncTimerRef.current) {
+      window.clearTimeout(syncTimerRef.current);
+    }
+
+    setIsSyncing(true);
+    syncTimerRef.current = window.setTimeout(() => {
+      updateSessionApi(activeSessionId, {
+        participants: rawParticipants,
+        columns,
+        prizes,
+        winners,
+        config,
+        tickets,
+        ticketConfig,
+      })
+        .catch((err) => {
+          console.error('Error syncing session to SQLite:', err);
+        })
+        .finally(() => {
+          setIsSyncing(false);
+        });
+    }, 450);
+
+    return () => {
+      if (syncTimerRef.current) {
+        window.clearTimeout(syncTimerRef.current);
+      }
+    };
+  }, [
+    isAuthenticated,
+    isDataLoaded,
+    activeSessionId,
+    rawParticipants,
+    columns,
+    prizes,
+    winners,
+    config,
+    tickets,
+    ticketConfig,
+  ]);
+
+  // 4. Auto-sync customization to SQLite
+  useEffect(() => {
+    if (!isAuthenticated || !isDataLoaded) return;
+
+    if (customizationTimerRef.current) {
+      window.clearTimeout(customizationTimerRef.current);
+    }
+
+    customizationTimerRef.current = window.setTimeout(() => {
+      saveCustomizationApi(customization).catch((err) => {
+        console.error('Error saving customization:', err);
+      });
+    }, 500);
+
+    return () => {
+      if (customizationTimerRef.current) {
+        window.clearTimeout(customizationTimerRef.current);
+      }
+    };
+  }, [isAuthenticated, isDataLoaded, customization]);
+
+  // Fast, lightweight participant masking
   const participants = useMemo(() => {
     const hasSensitive = config.sensitiveColumns.length > 0;
     return rawParticipants.map((p, idx) => {
@@ -183,7 +302,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
         _id: p._id || `p_${idx}`,
       };
       if (hasSensitive) {
-        config.sensitiveColumns.forEach(col => {
+        config.sensitiveColumns.forEach((col) => {
           if (newP[col] !== undefined && newP[col] !== null && newP[col] !== '') {
             const str = String(newP[col]);
             let masked = '***';
@@ -202,10 +321,10 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
   }, [rawParticipants, config.sensitiveColumns]);
 
   const activeSession = useMemo(() => {
-    return sessions.find(s => s.id === activeSessionId);
+    return sessions.find((s) => s.id === activeSessionId);
   }, [sessions, activeSessionId]);
 
-  // Initialize ScreenSyncHost when authenticated as Admin (and not in viewer mode)
+  // Initialize ScreenSyncHost when authenticated as Admin
   useEffect(() => {
     if (!isAuthenticated || viewerRoomCode) return;
 
@@ -221,25 +340,25 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
     };
   }, [isAuthenticated, viewerRoomCode, roomCode]);
 
-  // Publish baseline idle state when not on RaffleView so connected screens always stay synced
+  // Publish baseline idle state when not on RaffleView
   useEffect(() => {
     if (!isAuthenticated || viewerRoomCode || !screenHostRef.current || currentTab === 'raffle') return;
 
     const awardedCounts: Record<string, number> = {};
-    winners.forEach(w => {
+    winners.forEach((w) => {
       if (w.prize?.id) {
         awardedCounts[w.prize.id] = (awardedCounts[w.prize.id] || 0) + 1;
       }
     });
 
-    const prizeStockList = prizes.map(p => {
+    const prizeStockList = prizes.map((p) => {
       const total = Math.max(1, p.quantity ?? 1);
       const awarded = awardedCounts[p.id] || 0;
       const remaining = Math.max(0, total - awarded);
       return { ...p, total, awarded, remaining };
     });
 
-    const firstAvailablePrize = prizeStockList.find(p => p.remaining > 0) || prizeStockList[0] || null;
+    const firstAvailablePrize = prizeStockList.find((p) => p.remaining > 0) || prizeStockList[0] || null;
     const totalRemainingPrizes = prizeStockList.reduce((acc, p) => acc + p.remaining, 0);
     const availablePoolCount = Math.max(0, participants.length - winners.length);
 
@@ -266,7 +385,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
       recentWinners: winners
         .slice(-10)
         .reverse()
-        .map(w => ({
+        .map((w) => ({
           participantName: getParticipantName(w.participant),
           prizeName: w.prize.name,
           date: w.date,
@@ -306,75 +425,176 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
     success(`Nuevo código de pantalla generado: ${nextCode}`);
   };
 
-  const handleLoadSession = (session: RaffleSession) => {
-    setRawParticipants(session.participants || []);
-    setColumns(session.columns || []);
-    setPrizes(session.prizes || []);
-    setWinners(session.winners || []);
-    setConfig(session.config);
-    setActiveSessionId(session.id);
-    setCurrentTab('participants');
+  // --- Ticket <-> Participant Synchronization ---
+  const handleSyncTicketsToParticipants = useCallback(
+    (newTickets: Ticket[], configSnapshot: TicketConfig) => {
+      const converted = newTickets.map((t) => ticketToParticipant(t, configSnapshot));
+      setRawParticipants((prev) => {
+        const existingIds = new Set(prev.map((p) => p._ticketId || p._id));
+        const toAdd = converted.filter((p) => !existingIds.has(p._ticketId || p._id));
+        return [...toAdd, ...prev];
+      });
+      setColumns((prev) => {
+        const required = ['N° Boleto', 'Nombre', 'Teléfono', 'Estado', 'Fecha'];
+        const next = [...prev];
+        required.forEach((col) => {
+          if (!next.includes(col)) next.push(col);
+        });
+        return next;
+      });
+      setConfig((prev) => {
+        if (prev.selectedColumns.length === 0) {
+          return {
+            ...prev,
+            selectedColumns: ['N° Boleto', 'Teléfono'],
+            sensitiveColumns: prev.sensitiveColumns.length > 0 ? prev.sensitiveColumns : ['Teléfono'],
+          };
+        }
+        return prev;
+      });
+    },
+    []
+  );
+
+  const handleUpdateTicketParticipantStatus = useCallback(
+    (ticketId: string, status: 'delivered' | 'issued') => {
+      setRawParticipants((prev) =>
+        prev.map((p) =>
+          p._ticketId === ticketId || p._id === ticketId
+            ? { ...p, Estado: status === 'delivered' ? 'Enviado por WhatsApp' : 'Emitido' }
+            : p
+        )
+      );
+    },
+    []
+  );
+
+  const handleDeleteTicketParticipant = useCallback((ticketId: string) => {
+    setRawParticipants((prev) =>
+      prev.filter((p) => p._ticketId !== ticketId && p._id !== ticketId)
+    );
+  }, []);
+
+  const handleClearTicketParticipants = useCallback(() => {
+    setRawParticipants((prev) => prev.filter((p) => !p._ticketId));
+  }, []);
+
+  // --- Session CRUD ---
+  const handleLoadSession = async (session: RaffleSession) => {
+    applySessionToState(session);
+    await saveActiveSessionIdApi(session.id).catch(() => {});
+    setCurrentTab('tickets');
   };
 
-  const handleNewSession = () => {
-    setRawParticipants([]);
-    setColumns([]);
-    setPrizes([]);
-    setWinners([]);
-    setConfig({
-      selectedColumns: [],
-      sensitiveColumns: [],
-      seed: Math.random().toString(36).substring(2, 10),
-      winningAttempt: 1,
-    });
-    setActiveSessionId(null);
-    setCurrentTab('participants');
+  const handleNewSession = async () => {
+    const newSession: RaffleSession = {
+      id: `session-${Date.now()}`,
+      name: `Sorteo ${new Date().toLocaleDateString('es-PE')}`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      participants: [],
+      columns: ['N° Boleto', 'Nombre', 'Teléfono', 'Estado', 'Fecha'],
+      prizes: [],
+      winners: [],
+      config: createDefaultRaffleConfig(),
+      tickets: [],
+      ticketConfig: DEFAULT_TICKET_CONFIG,
+    };
+
+    try {
+      const saved = await createOrSaveSessionApi(newSession);
+      await saveActiveSessionIdApi(saved.id);
+      setSessions((prev) => [saved, ...prev]);
+      applySessionToState(saved);
+      setCurrentTab('tickets');
+    } catch (err) {
+      console.error('Error creating new session:', err);
+      error('No se pudo crear la nueva sesión en el servidor.');
+    }
   };
 
-  const handleUpdateSession = (id: string, data: any) => {
-    setSessions(prev => prev.map(s => s.id === id ? { ...s, ...data, updatedAt: new Date().toISOString() } : s));
+  const handleUpdateSession = async (id: string, data: any) => {
+    try {
+      const updated = await updateSessionApi(id, data);
+      setSessions((prev) => prev.map((s) => (s.id === id ? updated : s)));
+    } catch (err) {
+      console.error('Error updating session:', err);
+      error('No se pudo actualizar la sesión en el servidor.');
+    }
   };
 
-  const handleSaveNewSession = (newSession: RaffleSession) => {
-    setSessions(prev => [newSession, ...prev]);
-    setActiveSessionId(newSession.id);
+  const handleSaveNewSession = async (newSession: RaffleSession) => {
+    try {
+      const saved = await createOrSaveSessionApi(newSession);
+      await saveActiveSessionIdApi(saved.id);
+      setSessions((prev) => [saved, ...prev]);
+      setActiveSessionId(saved.id);
+    } catch (err) {
+      console.error('Error saving new session:', err);
+      error('No se pudo guardar la sesión en el servidor.');
+    }
   };
 
-  const handleLogout = () => {
-    clearAuthSession();
+  const handleDeleteSession = async (id: string) => {
+    try {
+      await deleteSessionApi(id);
+      setSessions((prev) => {
+        const remaining = prev.filter((s) => s.id !== id);
+        if (activeSessionId === id) {
+          if (remaining.length > 0) {
+            applySessionToState(remaining[0]);
+            saveActiveSessionIdApi(remaining[0].id).catch(() => {});
+          } else {
+            setActiveSessionId(null);
+            setRawParticipants([]);
+            setColumns([]);
+            setPrizes([]);
+            setWinners([]);
+            setTickets([]);
+            setTicketConfig(DEFAULT_TICKET_CONFIG);
+          }
+        }
+        return remaining;
+      });
+    } catch (err) {
+      console.error('Error deleting session:', err);
+      error('No se pudo eliminar la sesión en el servidor.');
+    }
+  };
+
+  const handleLogout = async () => {
+    await logoutSession();
     setIsAuthenticated(false);
+    setIsDataLoaded(false);
     setUserEmail(null);
   };
 
-  // Full reset of localforage and state (clearing everything and starting clean)
   const handleResetAllData = async () => {
     try {
-      await localforage.clear();
-      setSessions([]);
-      setActiveSessionId(null);
-      setRawParticipants([]);
-      setColumns([]);
-      setPrizes([]);
-      setWinners([]);
-      setConfig({
-        selectedColumns: [],
-        sensitiveColumns: [],
-        seed: Math.random().toString(36).substring(2, 10),
-        winningAttempt: 1,
-      });
-      setCustomization({
-        primaryColor: '#4f46e5',
-        secondaryColor: '#818cf8',
-        backgroundColor: '#f8fafc',
-        textColor: '#0f172a',
-        fontFamily: DEFAULT_FONT,
-        logoUrl: null,
-      });
+      await resetAllDataApi();
+      const freshSession: RaffleSession = {
+        id: `session-${Date.now()}`,
+        name: 'Sorteo Anual Vida C Plus',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        participants: [],
+        columns: ['N° Boleto', 'Nombre', 'Teléfono', 'Estado', 'Fecha'],
+        prizes: [],
+        winners: [],
+        config: createDefaultRaffleConfig(),
+        tickets: [],
+        ticketConfig: DEFAULT_TICKET_CONFIG,
+      };
+      const saved = await createOrSaveSessionApi(freshSession);
+      await saveActiveSessionIdApi(saved.id);
+      setSessions([saved]);
+      applySessionToState(saved);
+      setCustomization(DEFAULT_CUSTOMIZATION);
       setCurrentTab('sessions');
-      success('Todo el almacenamiento local ha sido borrado. La aplicación ha vuelto a su estado inicial.', 'Almacenamiento Reiniciado');
+      success('Todos los datos del servidor han sido reiniciados.', 'Base de Datos Reiniciada');
     } catch (e) {
       console.error(e);
-      error('Hubo un problema al vaciar el almacenamiento.');
+      error('Hubo un problema al reiniciar los datos del servidor.');
     }
   };
 
@@ -382,7 +602,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
     setIsSettingsModalOpen(true);
   };
 
-  // If the device is in Secondary Display / Projector Mode (?pantalla=CODE)
+  // Secondary Display / Projector Mode (?pantalla=CODE)
   if (viewerRoomCode) {
     return (
       <DisplayScreenView
@@ -398,10 +618,11 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
     );
   }
 
-  if (!isLoaded) {
+  if (!isAuthChecked || (isAuthenticated && !isDataLoaded)) {
     return (
-      <div className="flex items-center justify-center h-screen bg-gray-50">
+      <div className="flex flex-col items-center justify-center h-screen bg-slate-50 gap-3">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+        <p className="text-xs font-medium text-slate-500">Conectando con la base de datos...</p>
       </div>
     );
   }
@@ -425,18 +646,17 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
   }
 
   return (
-    <div 
-      className="flex h-screen w-screen overflow-hidden transition-colors duration-300" 
-      style={{ 
-        backgroundColor: customization.backgroundColor, 
-        color: customization.textColor, 
-        fontFamily: customization.fontFamily 
+    <div
+      className="flex h-screen w-screen overflow-hidden transition-colors duration-300"
+      style={{
+        backgroundColor: customization.backgroundColor,
+        color: customization.textColor,
+        fontFamily: customization.fontFamily,
       }}
     >
-      {/* Collapsible / Expandable Sidebar */}
-      <Sidebar 
-        currentTab={currentTab} 
-        setCurrentTab={setCurrentTab} 
+      <Sidebar
+        currentTab={currentTab}
+        setCurrentTab={setCurrentTab}
         onRequestSettingsTab={handleRequestSettings}
         customization={customization}
         userEmail={userEmail}
@@ -446,13 +666,13 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
         isMobileOpen={isMobileOpen}
         setIsMobileOpen={setIsMobileOpen}
         stats={{
+          ticketsCount: tickets.length,
           participantsCount: rawParticipants.length,
           prizesCount: prizes.length,
           winnersCount: winners.length,
         }}
       />
-      
-      {/* Content Area with Top Header Flow Bar - expands to full remaining screen width */}
+
       <div className="flex-1 min-w-0 flex flex-col h-screen overflow-hidden transition-all duration-300">
         <TopHeader
           currentTab={currentTab}
@@ -460,24 +680,26 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
           onRequestSettingsTab={handleRequestSettings}
           onToggleSidebar={() => {
             if (window.innerWidth < 1024) {
-              setIsMobileOpen(prev => !prev);
+              setIsMobileOpen((prev) => !prev);
             } else {
-              setIsSidebarCollapsed(prev => !prev);
+              setIsSidebarCollapsed((prev) => !prev);
             }
           }}
           isSidebarCollapsed={isSidebarCollapsed}
           activeSession={activeSession}
+          ticketsCount={tickets.length}
           participantsCount={rawParticipants.length}
           prizesCount={prizes.length}
           winnersCount={winners.length}
           customization={customization}
           onOpenShareScreen={() => setIsShareScreenModalOpen(true)}
           viewerCount={viewerCount}
+          isSyncing={isSyncing}
         />
 
         <main className="flex-1 w-full overflow-y-auto p-4 sm:p-6 lg:p-8">
           {currentTab === 'sessions' && (
-            <SessionsView 
+            <SessionsView
               sessions={sessions}
               setSessions={setSessions}
               currentData={{
@@ -485,21 +707,40 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
                 columns,
                 prizes,
                 winners,
-                config
+                config,
+                tickets,
+                ticketConfig,
               }}
               onLoadSession={handleLoadSession}
               onNewSession={handleNewSession}
               onUpdateSession={handleUpdateSession}
               onSaveNewSession={handleSaveNewSession}
+              onDeleteSession={handleDeleteSession}
               activeSessionId={activeSessionId}
               customization={customization}
+              onNextStep={() => setCurrentTab('tickets')}
+            />
+          )}
+
+          {currentTab === 'tickets' && (
+            <TicketsView
+              tickets={tickets}
+              setTickets={setTickets}
+              ticketConfig={ticketConfig}
+              setTicketConfig={setTicketConfig}
+              prizes={prizes}
+              customization={customization}
+              onSyncTicketsToParticipants={handleSyncTicketsToParticipants}
+              onUpdateTicketParticipantStatus={handleUpdateTicketParticipantStatus}
+              onDeleteTicketParticipant={handleDeleteTicketParticipant}
+              onClearTicketParticipants={handleClearTicketParticipants}
               onNextStep={() => setCurrentTab('participants')}
             />
           )}
 
           {currentTab === 'participants' && (
-            <ParticipantsView 
-              rawParticipants={rawParticipants} 
+            <ParticipantsView
+              rawParticipants={rawParticipants}
               setRawParticipants={setRawParticipants}
               columns={columns}
               setColumns={setColumns}
@@ -511,17 +752,17 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
           )}
 
           {currentTab === 'prizes' && (
-            <PrizesView 
-              prizes={prizes} 
-              setPrizes={setPrizes} 
+            <PrizesView
+              prizes={prizes}
+              setPrizes={setPrizes}
               winners={winners}
-              customization={customization} 
+              customization={customization}
               onNextStep={() => setCurrentTab('raffle')}
             />
           )}
 
           {currentTab === 'raffle' && (
-            <RaffleView 
+            <RaffleView
               participants={participants}
               winners={winners}
               setWinners={setWinners}
@@ -538,7 +779,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
           )}
 
           {currentTab === 'history' && (
-            <HistoryView 
+            <HistoryView
               winners={winners}
               setWinners={setWinners}
               config={config}
@@ -550,7 +791,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
           )}
 
           {currentTab === 'settings' && (
-            <SettingsView 
+            <SettingsView
               columns={columns}
               config={config}
               setConfig={setConfig}
@@ -563,7 +804,6 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
         </main>
       </div>
 
-      {/* Share Screen / Projector Modal */}
       <ShareScreenModal
         isOpen={isShareScreenModalOpen}
         onClose={() => setIsShareScreenModalOpen(false)}
@@ -574,7 +814,6 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
         customization={customization}
       />
 
-      {/* Password protection modal to access Settings */}
       <PasswordModal
         isOpen={isSettingsModalOpen}
         onClose={() => setIsSettingsModalOpen(false)}
@@ -593,14 +832,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
 }
 
 export default function App() {
-  const [customization, setCustomization] = useState<Customization>({
-    primaryColor: '#4f46e5',
-    secondaryColor: '#818cf8',
-    backgroundColor: '#f8fafc',
-    textColor: '#0f172a',
-    fontFamily: DEFAULT_FONT,
-    logoUrl: null,
-  });
+  const [customization, setCustomization] = useState<Customization>(DEFAULT_CUSTOMIZATION);
 
   return (
     <NotificationProvider customization={customization}>
@@ -608,4 +840,3 @@ export default function App() {
     </NotificationProvider>
   );
 }
-
