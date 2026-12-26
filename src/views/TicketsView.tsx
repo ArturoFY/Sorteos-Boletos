@@ -107,6 +107,11 @@ export default function TicketsView({
     [ticketConfig, customization.logoUrl]
   );
 
+  const usedTicketNumbers = useMemo(
+    () => new Set(tickets.map((t) => t.ticketNumber)),
+    [tickets]
+  );
+
   const previewTicket: Ticket = {
     id: 'live-preview',
     ticketNumber: ticketConfig.nextNumber,
@@ -522,6 +527,7 @@ export default function TicketsView({
             onResetFields={handleResetFields}
             ticketRangeStart={ticketRangeStart}
             ticketRangeEnd={ticketRangeEnd}
+            usedTicketNumbers={usedTicketNumbers}
           />
         </div>
 

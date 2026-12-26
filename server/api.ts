@@ -100,6 +100,28 @@ function findNextFreeInRange(usedSet: Set<number>, start: number, end: number | 
   return cursor;
 }
 
+/**
+ * Prefers the next free number AFTER the highest already-emitted ticket in [start, end]
+ * (e.g., if range is 1000-2000, 1030 is free, and latest is 1220 -> returns 1221).
+ * Only falls back to earlier gaps [start, maxInRange) when no numbers remain after maxInRange.
+ */
+function findPreferredNextInRange(usedSet: Set<number>, start: number, end: number | null): number | null {
+  const minBound = Math.max(1, start);
+  let maxInRange: number | null = null;
+  for (const num of usedSet) {
+    if (num >= minBound && (end === null || num <= end)) {
+      if (maxInRange === null || num > maxInRange) {
+        maxInRange = num;
+      }
+    }
+  }
+  if (maxInRange !== null) {
+    const afterLast = findNextFreeInRange(usedSet, maxInRange + 1, end);
+    if (afterLast !== null) return afterLast;
+  }
+  return findNextFreeInRange(usedSet, minBound, end);
+}
+
 function rowToSession(row: RaffleSessionRow, authUser?: AuthUserContext) {
   const allTickets = getSessionTickets(row.id);
   const ticketConfig = safeParseJson<Record<string, any> | null>(row.ticket_config_json, null);
@@ -121,13 +143,13 @@ function rowToSession(row: RaffleSessionRow, authUser?: AuthUserContext) {
     : allTickets;
 
   if (ticketConfig && typeof ticketConfig === 'object') {
+    const usedSet = new Set(allTickets.map((t) => t.ticketNumber));
     if (rangeStart !== null) {
-      const usedSet = new Set(allTickets.map((t) => t.ticketNumber));
-      const nextInRange = findNextFreeInRange(usedSet, rangeStart, rangeEnd);
+      const nextInRange = findPreferredNextInRange(usedSet, rangeStart, rangeEnd);
       ticketConfig.nextNumber = nextInRange ?? (rangeEnd ?? rangeStart);
     } else {
-      const maxNum = allTickets.reduce((m, t) => Math.max(m, t.ticketNumber), 0);
-      ticketConfig.nextNumber = Math.max(Number(ticketConfig.nextNumber) || 1, maxNum + 1);
+      const preferred = findPreferredNextInRange(usedSet, 1, null) ?? 1;
+      ticketConfig.nextNumber = preferred;
     }
   }
 
@@ -609,21 +631,16 @@ export function createApiRouter(): Router {
             res.status(400).json({ error: `Solo puedes emitir boletos dentro de tu rango asignado (${rangeText}).` });
             return;
           }
-          if (!usedSet.has(requestedNumber)) {
-            assignedNumber = requestedNumber;
-          } else {
-            const nextFree = findNextFreeInRange(usedSet, rangeStart, rangeEnd);
-            if (nextFree === null) {
-              db.exec('ROLLBACK');
-              res.status(409).json({
-                error: `Ya completaste todos los boletos de tu rango asignado (${String(rangeStart).padStart(padding, '0')} - ${String(rangeEnd).padStart(padding, '0')}).`,
-              });
-              return;
-            }
-            assignedNumber = nextFree;
+          if (usedSet.has(requestedNumber)) {
+            db.exec('ROLLBACK');
+            res.status(409).json({
+              error: `El boleto ${prefix}${String(requestedNumber).padStart(padding, '0')} ya fue emitido. Selecciona un número libre.`,
+            });
+            return;
           }
+          assignedNumber = requestedNumber;
         } else {
-          const nextFree = findNextFreeInRange(usedSet, rangeStart, rangeEnd);
+          const nextFree = findPreferredNextInRange(usedSet, rangeStart, rangeEnd);
           if (nextFree === null) {
             db.exec('ROLLBACK');
             res.status(409).json({
@@ -634,9 +651,17 @@ export function createApiRouter(): Router {
           assignedNumber = nextFree;
         }
       } else {
-        assignedNumber = Math.max(maxNum + 1, Number(ticketConfig.nextNumber) || 1);
-        if (requestedNumber && requestedNumber > 0 && !usedSet.has(requestedNumber)) {
+        if (requestedNumber && requestedNumber > 0) {
+          if (usedSet.has(requestedNumber)) {
+            db.exec('ROLLBACK');
+            res.status(409).json({
+              error: `El boleto ${prefix}${String(requestedNumber).padStart(padding, '0')} ya fue emitido. Selecciona un número libre.`,
+            });
+            return;
+          }
           assignedNumber = requestedNumber;
+        } else {
+          assignedNumber = findPreferredNextInRange(usedSet, 1, null) ?? Math.max(maxNum + 1, 1);
         }
       }
 
@@ -680,7 +705,7 @@ export function createApiRouter(): Router {
         if (!columns.includes(col)) columns.push(col);
       }
 
-      const globalNext = Math.max(assignedNumber + 1, maxNum + 1);
+      const globalNext = findPreferredNextInRange(usedSet, 1, null) ?? Math.max(assignedNumber + 1, maxNum + 1);
       if (rangeStart === null) {
         ticketConfig.nextNumber = globalNext;
       }
@@ -702,9 +727,7 @@ export function createApiRouter(): Router {
 
       const userNextNumber =
         rangeStart !== null
-          ? findNextFreeInRange(usedSet, assignedNumber + 1, rangeEnd) ??
-            findNextFreeInRange(usedSet, rangeStart, rangeEnd) ??
-            (rangeEnd ?? assignedNumber)
+          ? findPreferredNextInRange(usedSet, rangeStart, rangeEnd) ?? (rangeEnd ?? assignedNumber)
           : globalNext;
 
       const created = db.prepare('SELECT * FROM tickets WHERE id = ?').get(id) as unknown as TicketRow;
