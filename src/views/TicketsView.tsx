@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Sparkles,
   Check,
@@ -8,11 +8,13 @@ import {
   Gift,
   ArrowRight,
   Ticket as TicketIcon,
+  Upload,
 } from 'lucide-react';
 import { ParticipantData, Ticket, TicketConfig } from '../types/ticket';
 import { Customization, Participant, Prize } from '../types';
 import { padTicketNumber } from '../utils/ticketStorage';
 import { downloadTicketPDF } from '../utils/ticketCanvas';
+import { importTicketsFromFile } from '../utils/ticketImport';
 import { TicketPreview } from '../components/tickets/TicketPreview';
 import { TicketForm } from '../components/tickets/TicketForm';
 import { TicketHistory } from '../components/tickets/TicketHistory';
@@ -63,7 +65,9 @@ export default function TicketsView({
   onClearTicketParticipants,
   onNextStep,
 }: TicketsViewProps) {
-  const { success, info, confirm } = useNotification();
+  const { success, info, warning, error, confirm } = useNotification();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [isImporting, setIsImporting] = useState(false);
 
   const [formData, setFormData] = useState<ParticipantData>({
     nombre: '',
@@ -213,6 +217,43 @@ export default function TicketsView({
     onUpdateTicketParticipantStatus(ticketId, 'delivered');
   };
 
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setIsImporting(true);
+    try {
+      const result = await importTicketsFromFile(file, tickets, ticketConfig);
+      if (result.importedTickets.length > 0) {
+        setTickets((prev) =>
+          [...result.importedTickets, ...prev].sort((a, b) => b.ticketNumber - a.ticketNumber)
+        );
+        setTicketConfig((prev) => ({
+          ...prev,
+          nextNumber: Math.max(prev.nextNumber, result.nextNumber),
+        }));
+        onSyncTicketsToParticipants(result.importedTickets, ticketConfig);
+
+        const dupMsg =
+          result.skippedDuplicates > 0
+            ? ` (${result.skippedDuplicates} ya existían y se omitieron)`
+            : '';
+        success(
+          `Se importaron ${result.importedTickets.length} boletos y se sincronizaron con Participantes${dupMsg}. Próximo correlativo: ${padTicketNumber(result.nextNumber, ticketConfig.numberPadding)}.`
+        );
+      } else {
+        warning(
+          `Todos los boletos del archivo (${result.skippedDuplicates}) ya estaban registrados en esta sesión.`
+        );
+      }
+    } catch (err: any) {
+      error(err?.message || 'No se pudo importar el archivo de boletos.');
+    } finally {
+      setIsImporting(false);
+    }
+  };
+
   const handleLoadSampleData = () => {
     setFormData({
       nombre: 'Carmen Rosa Mendoza',
@@ -246,6 +287,23 @@ export default function TicketsView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv,.xlsx,.xls,.json"
+            onChange={handleImportFile}
+            className="hidden"
+          />
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isImporting}
+            className="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+            title="Importar boletos emitidos previamente desde CSV, Excel o JSON"
+          >
+            <Upload className="w-4 h-4 text-emerald-700" />
+            <span>{isImporting ? 'Importando...' : 'Importar CSV / Excel'}</span>
+          </button>
+
           <button
             onClick={() => setIsBatchOpen(true)}
             className="px-3 py-2 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-950 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"

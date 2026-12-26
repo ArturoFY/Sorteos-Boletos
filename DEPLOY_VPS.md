@@ -24,6 +24,7 @@ Define tu correo y contraseña segura en `ADMIN_EMAIL` y `ADMIN_PASSWORD`, mante
 
 ```bash
 mkdir -p data
+sudo chown -R 1000:1000 data
 docker compose up -d --build
 ```
 
