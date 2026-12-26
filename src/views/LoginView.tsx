@@ -5,7 +5,6 @@ import {
   EyeOff,
   AlertCircle,
   Tv,
-  Ticket,
   ChevronLeft,
   ChevronRight,
   ArrowLeft,
@@ -13,7 +12,12 @@ import {
   Pause,
   Play,
 } from 'lucide-react';
-import { AuthUser, loginWithCredentials } from '../utils/auth';
+import {
+  AuthUser,
+  clearRememberedCredentials,
+  getRememberedCredentials,
+  loginWithCredentials,
+} from '../utils/auth';
 import { Customization } from '../types';
 
 interface LoginViewProps {
@@ -63,12 +67,13 @@ export default function LoginView({
   onBackToLanding,
 }: LoginViewProps) {
   const prefersReducedMotion = useReducedMotion();
+  const initialSaved = getRememberedCredentials();
   const [mode, setMode] = useState<'admin' | 'screen'>(initialMode);
   const [screenCode, setScreenCode] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState(initialSaved?.email ?? '');
+  const [password, setPassword] = useState(initialSaved?.password ?? '');
   const [showPassword, setShowPassword] = useState(false);
-  const [remember, setRemember] = useState(true);
+  const [remember, setRemember] = useState(Boolean(initialSaved));
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -158,10 +163,14 @@ export default function LoginView({
           <div className="lg:col-span-5 w-full">
             <div className="rounded-[24px] bg-white/80 backdrop-blur-xl border border-white/95 shadow-[0_20px_50px_-15px_rgba(194,65,12,0.14)] p-5 sm:p-7 lg:p-8">
               <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-[#F25019] flex items-center justify-center shadow-xs" aria-hidden="true">
-                    <Ticket className="w-4 h-4 text-white" />
-                  </div>
+                <div className="flex items-center gap-2.5">
+                  <img
+                    src="/favicon.png"
+                    alt="SorteoFlow"
+                    width={36}
+                    height={36}
+                    className="w-9 h-9 rounded-xl shadow-xs object-cover"
+                  />
                   <span className="text-sm font-extrabold text-[#EA580C] tracking-tight" translate="no">
                     SorteoFlow
                   </span>
@@ -282,10 +291,16 @@ export default function LoginView({
                         id="login-remember"
                         type="checkbox"
                         checked={remember}
-                        onChange={(e) => setRemember(e.target.checked)}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setRemember(checked);
+                          if (!checked) {
+                            clearRememberedCredentials();
+                          }
+                        }}
                         className="w-4 h-4 rounded border-orange-300 text-[#F25019] focus:ring-[#F25019]"
                       />
-                      <span>Recordar sesión (30 días)</span>
+                      <span>Recordarme en este dispositivo</span>
                     </label>
                   </div>
 

@@ -76,11 +76,11 @@ export default function ActionMenu({
         <div
           id={menuId}
           role="menu"
-          className={`absolute z-50 mt-1.5 min-w-[200px] rounded-2xl bg-white border border-slate-200 shadow-xl py-1.5 origin-top-${align} ${
+          className={`absolute z-50 mt-1.5 min-w-[200px] rounded-2xl bg-white border border-slate-200 shadow-lg py-1.5 will-change-transform ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}
           style={{
-            animation: 'fadeScaleIn 160ms var(--ease-out)',
+            animation: 'fadeScaleIn 90ms var(--ease-out)',
           }}
         >
           {items.map((item) => {

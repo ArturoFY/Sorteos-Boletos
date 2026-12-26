@@ -96,60 +96,75 @@ export default function PrizesView({ prizes, setPrizes, winners = [], customizat
   };
 
   return (
-    <div className="w-full animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 gap-4">
-        <div>
-          <h2 className="text-3xl font-bold text-gray-800">Premios y Stock</h2>
-          <p className="text-gray-500 mt-1">
-            Configura los premios y cuántas unidades se sortearán de cada uno.
+    <div className="w-full">
+      <div className="flex items-center justify-between mb-4 sm:mb-6 gap-3">
+        <div className="min-w-0">
+          <h2 className="text-xl sm:text-3xl font-extrabold text-gray-800 truncate">Premios y Stock</h2>
+          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+            Configura los premios y cuántas unidades se sortearán.
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 shrink-0">
           {prizes.length > 0 && onNextStep && (
             <button
+              type="button"
               onClick={onNextStep}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-bold transition-transform hover:scale-105 shadow-sm cursor-pointer"
+              className="flex items-center gap-1.5 px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer whitespace-nowrap"
               style={{ backgroundColor: customization.primaryColor }}
             >
               <span>Ir al Sorteo</span>
-              <Play className="w-4 h-4 fill-white" />
+              <i className="fa-solid fa-play text-[11px]" aria-hidden="true" />
             </button>
           )}
         </div>
       </div>
 
-      {/* Summary Bar */}
+      {/* Horizontal 3-column KPI Summary Bar on Mobile, Tablet & Desktop */}
       {prizes.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-          <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-2xs flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-indigo-50 text-indigo-600">
-              <Gift className="w-5 h-5" />
+        <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-5">
+          <div className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row items-center sm:items-center gap-1.5 sm:gap-3 text-center sm:text-left">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center bg-indigo-50 text-indigo-600 shrink-0">
+              <i className="fa-solid fa-gift text-sm sm:text-base" aria-hidden="true" />
             </div>
-            <div>
-              <div className="text-xs font-semibold text-slate-400 uppercase">Tipos de Premio</div>
-              <div className="text-xl font-black text-slate-800">{prizes.length}</div>
-            </div>
-          </div>
-
-          <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-2xs flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-emerald-50 text-emerald-600">
-              <Package className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="text-xs font-semibold text-slate-400 uppercase">Unidades Disponibles</div>
-              <div className="text-xl font-black text-emerald-700">
-                {Math.max(0, totalUnits - totalAwarded)} <span className="text-sm font-normal text-slate-400">/ {totalUnits}</span>
+            <div className="min-w-0">
+              <div className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase leading-tight truncate">
+                <span className="sm:hidden">Tipos</span>
+                <span className="hidden sm:inline">Tipos de Premio</span>
+              </div>
+              <div className="text-lg sm:text-xl font-black text-slate-800 tabular-nums leading-tight mt-0.5">
+                {prizes.length}
               </div>
             </div>
           </div>
 
-          <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-2xs flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-amber-50 text-amber-600">
-              <CheckCircle2 className="w-5 h-5" />
+          <div className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row items-center sm:items-center gap-1.5 sm:gap-3 text-center sm:text-left">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center bg-emerald-50 text-emerald-600 shrink-0">
+              <i className="fa-solid fa-boxes-stacked text-sm sm:text-base" aria-hidden="true" />
             </div>
-            <div>
-              <div className="text-xs font-semibold text-slate-400 uppercase">Premios Entregados</div>
-              <div className="text-xl font-black text-slate-800">{totalAwarded}</div>
+            <div className="min-w-0">
+              <div className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase leading-tight truncate">
+                <span className="sm:hidden">Disponibles</span>
+                <span className="hidden sm:inline">Unidades Disponibles</span>
+              </div>
+              <div className="text-lg sm:text-xl font-black text-emerald-700 tabular-nums leading-tight mt-0.5">
+                {Math.max(0, totalUnits - totalAwarded)}{' '}
+                <span className="text-xs sm:text-sm font-normal text-slate-400">/ {totalUnits}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row items-center sm:items-center gap-1.5 sm:gap-3 text-center sm:text-left">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center bg-amber-50 text-amber-600 shrink-0">
+              <i className="fa-solid fa-circle-check text-sm sm:text-base" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase leading-tight truncate">
+                <span className="sm:hidden">Entregados</span>
+                <span className="hidden sm:inline">Premios Entregados</span>
+              </div>
+              <div className="text-lg sm:text-xl font-black text-slate-800 tabular-nums leading-tight mt-0.5">
+                {totalAwarded}
+              </div>
             </div>
           </div>
         </div>

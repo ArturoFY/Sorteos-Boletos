@@ -1,18 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Users,
-  Building2,
-  ShieldAlert,
-  Database,
-  Plus,
-  Trash2,
-  Download,
-  RefreshCw,
-  CheckCircle2,
-  XCircle,
-  ArrowRightLeft,
-  Power,
-} from 'lucide-react';
 import type { Customization } from '../types';
 import type { AuthUser, UserRole } from '../utils/auth';
 import {
@@ -46,6 +32,13 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+function formatRangeLabel(start: number | null, end: number | null): string {
+  if (start === null && end === null) return 'Sin límite';
+  const s = start !== null ? String(start).padStart(4, '0') : '0001';
+  const e = end !== null ? String(end).padStart(4, '0') : '∞';
+  return `${s} – ${e}`;
+}
+
 export default function AdminSaasView({
   currentUser,
   customization,
@@ -66,6 +59,17 @@ export default function AdminSaasView({
   const [newUserEmail, setNewUserEmail] = useState('');
   const [newUserPassword, setNewUserPassword] = useState('');
   const [newUserRole, setNewUserRole] = useState<UserRole>('operator');
+  const [newRangeStart, setNewRangeStart] = useState('');
+  const [newRangeEnd, setNewRangeEnd] = useState('');
+
+  // Edit user modal state
+  const [editingUser, setEditingUser] = useState<ManagedUser | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editRole, setEditRole] = useState<UserRole>('operator');
+  const [editPassword, setEditPassword] = useState('');
+  const [editRangeStart, setEditRangeStart] = useState('');
+  const [editRangeEnd, setEditRangeEnd] = useState('');
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
 
   // New tenant form
   const [newTenantName, setNewTenantName] = useState('');
@@ -103,14 +107,49 @@ export default function AdminSaasView({
         email: newUserEmail.trim(),
         password: newUserPassword,
         role: newUserRole,
+        ticketRangeStart: newRangeStart.trim() ? Number(newRangeStart) : null,
+        ticketRangeEnd: newRangeEnd.trim() ? Number(newRangeEnd) : null,
       });
       setNewUserName('');
       setNewUserEmail('');
       setNewUserPassword('');
-      success('Usuario creado correctamente.');
+      setNewRangeStart('');
+      setNewRangeEnd('');
+      success('Miembro del equipo creado correctamente.');
       loadSectionData('team');
     } catch (err: any) {
       error(err?.message || 'No se pudo crear el usuario.');
+    }
+  };
+
+  const openEditUser = (u: ManagedUser) => {
+    setEditingUser(u);
+    setEditName(u.name);
+    setEditRole(u.role);
+    setEditPassword('');
+    setEditRangeStart(u.ticket_range_start !== null ? String(u.ticket_range_start) : '');
+    setEditRangeEnd(u.ticket_range_end !== null ? String(u.ticket_range_end) : '');
+  };
+
+  const handleSaveEditUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUser) return;
+    setIsSavingEdit(true);
+    try {
+      await updateUserApi(editingUser.id, {
+        name: editName.trim() || editingUser.name,
+        role: editingUser.role === 'superadmin' ? 'superadmin' : editRole,
+        newPassword: editPassword.trim() ? editPassword.trim() : undefined,
+        ticketRangeStart: editRangeStart.trim() ? Number(editRangeStart) : null,
+        ticketRangeEnd: editRangeEnd.trim() ? Number(editRangeEnd) : null,
+      });
+      setEditingUser(null);
+      success('Usuario actualizado correctamente.');
+      loadSectionData('team');
+    } catch (err: any) {
+      error(err?.message || 'No se pudo actualizar el usuario.');
+    } finally {
+      setIsSavingEdit(false);
     }
   };
 
@@ -192,16 +231,16 @@ export default function AdminSaasView({
   };
 
   return (
-    <div className="w-full space-y-6 pb-6">
+    <div className="w-full space-y-5 pb-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
             Equipo, Seguridad y SaaS
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Empresa activa: <strong className="text-slate-800">{currentUser.tenantName}</strong> • Rol:{' '}
-            <span className="uppercase font-bold text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Empresa: <strong className="text-slate-800">{currentUser.tenantName}</strong> • Rol:{' '}
+            <span className="uppercase font-bold text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-700">
               {currentUser.role}
             </span>
           </p>
@@ -210,17 +249,16 @@ export default function AdminSaasView({
         <div
           role="tablist"
           aria-label="Secciones de administración"
-          className="flex flex-wrap gap-1 bg-white p-1 rounded-2xl border border-slate-200 shadow-xs"
+          className="flex items-center gap-1 bg-white p-1 rounded-2xl border border-slate-200 shadow-xs overflow-x-auto max-w-full"
         >
           {[
-            { id: 'team', label: 'Equipo', icon: Users, show: true },
-            { id: 'tenants', label: 'Empresas', icon: Building2, show: isSuperAdmin },
-            { id: 'audit', label: 'Auditoría', icon: ShieldAlert, show: true },
-            { id: 'backups', label: 'Respaldos', icon: Database, show: true },
+            { id: 'team', label: 'Equipo', icon: 'fa-solid fa-users', show: true },
+            { id: 'tenants', label: 'Empresas', icon: 'fa-solid fa-building', show: isSuperAdmin },
+            { id: 'audit', label: 'Auditoría', icon: 'fa-solid fa-shield-halved', show: true },
+            { id: 'backups', label: 'Respaldos', icon: 'fa-solid fa-database', show: true },
           ]
             .filter((t) => t.show)
             .map((tab) => {
-              const Icon = tab.icon;
               const active = section === tab.id;
               return (
                 <button
@@ -229,12 +267,12 @@ export default function AdminSaasView({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setSection(tab.id as any)}
-                  className={`min-h-10 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                  className={`min-h-9 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                     active ? 'text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
                   }`}
                   style={{ backgroundColor: active ? customization.primaryColor : 'transparent' }}
                 >
-                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <i className={`${tab.icon} text-xs`} aria-hidden="true" />
                   <span>{tab.label}</span>
                 </button>
               );
@@ -244,199 +282,343 @@ export default function AdminSaasView({
 
       {/* SECTION: TEAM & ROLES */}
       {section === 'team' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <form
             onSubmit={handleCreateUser}
-            className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 space-y-4 h-fit shadow-xs"
+            className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 space-y-3.5 h-fit shadow-xs"
           >
-            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <Plus className="w-4 h-4" style={{ color: customization.primaryColor }} />
-              Agregar Miembro al Equipo
-            </h3>
-            <p className="text-xs text-slate-500">
-              Los <strong>Operadores (Vendedores)</strong> solo pueden emitir boletos y enviarlos por WhatsApp; no pueden alterar premios ni sorteos.
+            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i className="fa-solid fa-user-plus text-sm" style={{ color: customization.primaryColor }} aria-hidden="true" />
+              <span>Agregar Miembro</span>
+            </h2>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Los <strong>Vendedores</strong> solo ven y gestionan sus propios boletos dentro del rango asignado.
             </p>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Nombre</label>
+              <label htmlFor="new-user-name" className="block text-xs font-bold text-slate-700 mb-1">
+                Nombre
+              </label>
               <input
+                id="new-user-name"
                 type="text"
                 required
                 value={newUserName}
                 onChange={(e) => setNewUserName(e.target.value)}
-                placeholder="Ej: María Vendedora"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-900"
+                placeholder="Ej. María Vendedora…"
+                className="w-full min-h-10 px-3 py-2 rounded-xl border border-slate-200 text-sm focus:border-slate-900"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Correo electrónico</label>
+              <label htmlFor="new-user-email" className="block text-xs font-bold text-slate-700 mb-1">
+                Correo electrónico
+              </label>
               <input
+                id="new-user-email"
                 type="email"
                 required
+                spellCheck={false}
                 value={newUserEmail}
                 onChange={(e) => setNewUserEmail(e.target.value)}
-                placeholder="vendedor@empresa.com"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-900"
+                placeholder="vendedor@empresa.com…"
+                className="w-full min-h-10 px-3 py-2 rounded-xl border border-slate-200 text-sm focus:border-slate-900"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Contraseña inicial</label>
+              <label htmlFor="new-user-pass" className="block text-xs font-bold text-slate-700 mb-1">
+                Contraseña inicial
+              </label>
               <input
+                id="new-user-pass"
                 type="password"
                 required
                 minLength={6}
                 value={newUserPassword}
                 onChange={(e) => setNewUserPassword(e.target.value)}
-                placeholder="Mínimo 6 caracteres"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-900"
+                placeholder="Mínimo 6 caracteres…"
+                className="w-full min-h-10 px-3 py-2 rounded-xl border border-slate-200 text-sm focus:border-slate-900"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Rol</label>
+              <label htmlFor="new-user-role" className="block text-xs font-bold text-slate-700 mb-1">
+                Rol
+              </label>
               <select
+                id="new-user-role"
                 value={newUserRole}
                 onChange={(e) => setNewUserRole(e.target.value as UserRole)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none bg-white"
+                className="w-full min-h-10 px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"
               >
-                <option value="operator">Operador / Vendedor (Solo Boletos)</option>
-                <option value="admin">Administrador (Control total de la empresa)</option>
+                <option value="operator">Vendedor / Operador (Solo sus boletos)</option>
+                <option value="admin">Administrador (Control total)</option>
               </select>
+            </div>
+
+            <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 space-y-2">
+              <p className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
+                <i className="fa-solid fa-ticket text-amber-600" aria-hidden="true" />
+                <span>Rango de Boletos (Opcional)</span>
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label htmlFor="new-range-start" className="block text-[11px] font-semibold text-amber-900 mb-1">
+                    Desde N°
+                  </label>
+                  <input
+                    id="new-range-start"
+                    type="number"
+                    min={1}
+                    inputMode="numeric"
+                    value={newRangeStart}
+                    onChange={(e) => setNewRangeStart(e.target.value)}
+                    placeholder="Ej. 1"
+                    className="w-full min-h-9 px-2.5 py-1.5 rounded-lg border border-amber-200 bg-white text-sm font-mono tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="new-range-end" className="block text-[11px] font-semibold text-amber-900 mb-1">
+                    Hasta N°
+                  </label>
+                  <input
+                    id="new-range-end"
+                    type="number"
+                    min={1}
+                    inputMode="numeric"
+                    value={newRangeEnd}
+                    onChange={(e) => setNewRangeEnd(e.target.value)}
+                    placeholder="Ej. 100"
+                    className="w-full min-h-9 px-2.5 py-1.5 rounded-lg border border-amber-200 bg-white text-sm font-mono tabular-nums"
+                  />
+                </div>
+              </div>
+              <p className="text-[10px] text-amber-800/80">
+                Déjalo vacío si no tiene límite de numeración.
+              </p>
             </div>
 
             <button
               type="submit"
-              className="w-full py-2.5 rounded-xl text-white text-xs font-bold shadow-xs hover:opacity-95 transition cursor-pointer"
+              className="w-full min-h-11 py-2.5 rounded-xl text-white text-xs font-bold shadow-xs hover:opacity-95 cursor-pointer"
               style={{ backgroundColor: customization.primaryColor }}
             >
               Crear Usuario
             </button>
           </form>
 
-          <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs overflow-x-auto">
-            <h3 className="text-base font-bold text-slate-900 mb-4">
-              Usuarios de {currentUser.tenantName} ({users.length})
-            </h3>
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs text-slate-500 uppercase">
-                  <th className="py-2.5 pr-3">Nombre</th>
-                  <th className="py-2.5 pr-3">Correo</th>
-                  <th className="py-2.5 pr-3">Rol</th>
-                  <th className="py-2.5 pr-3">Estado</th>
-                  <th className="py-2.5 text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {users.map((u) => (
-                  <tr key={u.id}>
-                    <td className="py-3 pr-3 font-semibold text-slate-900">{u.name}</td>
-                    <td className="py-3 pr-3 text-slate-600">{u.email}</td>
-                    <td className="py-3 pr-3">
-                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                        {u.role === 'operator'
-                          ? 'Vendedor'
-                          : u.role === 'superadmin'
-                          ? 'SuperAdmin'
-                          : 'Admin'}
+          <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs">
+            <h2 className="text-base font-bold text-slate-900 mb-4">
+              Equipo de {currentUser.tenantName} ({users.length})
+            </h2>
+
+            {/* Mobile Cards */}
+            <div className="md:hidden space-y-2.5">
+              {users.map((u) => (
+                <article key={u.id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-bold text-sm text-slate-900 truncate">{u.name}</p>
+                      <p className="text-xs text-slate-500 truncate">{u.email}</p>
+                    </div>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                        u.active ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'
+                      }`}
+                    >
+                      {u.active ? 'Activo' : 'Inactivo'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/70">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">
+                        {u.role === 'operator' ? 'Vendedor' : u.role === 'superadmin' ? 'SuperAdmin' : 'Admin'}
                       </span>
-                    </td>
-                    <td className="py-3 pr-3">
-                      <span
-                        className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                          u.active ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'
-                        }`}
+                      <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                        {formatRangeLabel(u.ticket_range_start, u.ticket_range_end)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditUser(u)}
+                        aria-label={`Editar ${u.name}`}
+                        className="min-h-9 min-w-9 p-2 rounded-lg border border-slate-200 bg-white text-slate-700 cursor-pointer"
                       >
-                        {u.active ? 'Activo' : 'Inactivo'}
-                      </span>
-                    </td>
-                    <td className="py-3 text-right space-x-1.5 whitespace-nowrap">
+                        <i className="fa-solid fa-pen-to-square text-xs" aria-hidden="true" />
+                      </button>
                       {u.email !== currentUser.email && u.role !== 'superadmin' && (
                         <>
                           <button
+                            type="button"
                             onClick={() => handleToggleUserActive(u)}
-                            className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer"
-                            title={u.active ? 'Desactivar' : 'Activar'}
+                            aria-label={u.active ? `Desactivar ${u.name}` : `Activar ${u.name}`}
+                            className="min-h-9 min-w-9 p-2 rounded-lg border border-slate-200 bg-white text-slate-600 cursor-pointer"
                           >
-                            <Power className="w-3.5 h-3.5" />
+                            <i className="fa-solid fa-power-off text-xs" aria-hidden="true" />
                           </button>
                           <button
+                            type="button"
                             onClick={() => handleDeleteUser(u)}
-                            className="p-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600 cursor-pointer"
-                            title="Eliminar usuario"
+                            aria-label={`Eliminar ${u.name}`}
+                            className="min-h-9 min-w-9 p-2 rounded-lg border border-rose-200 bg-white text-rose-600 cursor-pointer"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <i className="fa-solid fa-trash text-xs" aria-hidden="true" />
                           </button>
                         </>
                       )}
-                    </td>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-xs text-slate-500 uppercase">
+                    <th scope="col" className="py-2.5 pr-3">Nombre</th>
+                    <th scope="col" className="py-2.5 pr-3">Correo</th>
+                    <th scope="col" className="py-2.5 pr-3">Rol</th>
+                    <th scope="col" className="py-2.5 pr-3">Rango Boletos</th>
+                    <th scope="col" className="py-2.5 pr-3">Estado</th>
+                    <th scope="col" className="py-2.5 text-right">Acciones</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {users.map((u) => (
+                    <tr key={u.id} className="hover:bg-slate-50/70">
+                      <td className="py-3 pr-3 font-semibold text-slate-900">{u.name}</td>
+                      <td className="py-3 pr-3 text-slate-600 text-xs">{u.email}</td>
+                      <td className="py-3 pr-3">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                          {u.role === 'operator'
+                            ? 'Vendedor'
+                            : u.role === 'superadmin'
+                            ? 'SuperAdmin'
+                            : 'Admin'}
+                        </span>
+                      </td>
+                      <td className="py-3 pr-3">
+                        <span className="text-xs font-mono tabular-nums font-bold px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900">
+                          {formatRangeLabel(u.ticket_range_start, u.ticket_range_end)}
+                        </span>
+                      </td>
+                      <td className="py-3 pr-3">
+                        <span
+                          className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                            u.active ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'
+                          }`}
+                        >
+                          {u.active ? 'Activo' : 'Inactivo'}
+                        </span>
+                      </td>
+                      <td className="py-3 text-right space-x-1.5 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => openEditUser(u)}
+                          aria-label={`Editar ${u.name}`}
+                          title="Editar nombre, rol, contraseña o rango"
+                          className="min-h-8 min-w-8 p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer"
+                        >
+                          <i className="fa-solid fa-pen-to-square text-xs" aria-hidden="true" />
+                        </button>
+                        {u.email !== currentUser.email && u.role !== 'superadmin' && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleUserActive(u)}
+                              aria-label={u.active ? `Desactivar ${u.name}` : `Activar ${u.name}`}
+                              title={u.active ? 'Desactivar' : 'Activar'}
+                              className="min-h-8 min-w-8 p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer"
+                            >
+                              <i className="fa-solid fa-power-off text-xs" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteUser(u)}
+                              aria-label={`Eliminar ${u.name}`}
+                              title="Eliminar usuario"
+                              className="min-h-8 min-w-8 p-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600 cursor-pointer"
+                            >
+                              <i className="fa-solid fa-trash text-xs" aria-hidden="true" />
+                            </button>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
 
-      {/* SECTION: SAAS TENANTS (Superadmin only) */}
+      {/* SECTION: SAAS TENANTS */}
       {section === 'tenants' && isSuperAdmin && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <form
             onSubmit={handleCreateTenant}
-            className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 space-y-4 h-fit shadow-xs"
+            className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 space-y-3.5 h-fit shadow-xs"
           >
-            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <Building2 className="w-4 h-4" style={{ color: customization.primaryColor }} />
-              Nueva Empresa Cliente
-            </h3>
+            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i className="fa-solid fa-building text-sm" style={{ color: customization.primaryColor }} aria-hidden="true" />
+              <span>Nueva Empresa Cliente</span>
+            </h2>
             <p className="text-xs text-slate-500">
               Cada empresa tiene sus propios boletos, sorteos, colores, logo y equipo completamente aislados.
             </p>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Nombre de la Empresa</label>
+              <label htmlFor="new-tenant-name" className="block text-xs font-bold text-slate-700 mb-1">
+                Nombre de la Empresa
+              </label>
               <input
+                id="new-tenant-name"
                 type="text"
                 required
                 value={newTenantName}
                 onChange={(e) => setNewTenantName(e.target.value)}
-                placeholder="Ej: Clínica Salud Total"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-900"
+                placeholder="Ej. Clínica Salud Total…"
+                className="w-full min-h-10 px-3 py-2 rounded-xl border border-slate-200 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
+              <label htmlFor="new-tenant-email" className="block text-xs font-bold text-slate-700 mb-1">
                 Correo del Admin (opcional)
               </label>
               <input
+                id="new-tenant-email"
                 type="email"
                 value={newTenantEmail}
                 onChange={(e) => setNewTenantEmail(e.target.value)}
-                placeholder="admin@clinica.com"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-900"
+                placeholder="admin@clinica.com…"
+                className="w-full min-h-10 px-3 py-2 rounded-xl border border-slate-200 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
+              <label htmlFor="new-tenant-pass" className="block text-xs font-bold text-slate-700 mb-1">
                 Contraseña del Admin (opcional)
               </label>
               <input
+                id="new-tenant-pass"
                 type="password"
                 minLength={6}
                 value={newTenantPassword}
                 onChange={(e) => setNewTenantPassword(e.target.value)}
-                placeholder="Mínimo 6 caracteres"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-slate-900"
+                placeholder="Mínimo 6 caracteres…"
+                className="w-full min-h-10 px-3 py-2 rounded-xl border border-slate-200 text-sm"
               />
             </div>
 
             <button
               type="submit"
-              className="w-full py-2.5 rounded-xl text-white text-xs font-bold shadow-xs hover:opacity-95 transition cursor-pointer"
+              className="w-full min-h-11 py-2.5 rounded-xl text-white text-xs font-bold shadow-xs hover:opacity-95 cursor-pointer"
               style={{ backgroundColor: customization.primaryColor }}
             >
               Crear Empresa
@@ -444,26 +626,26 @@ export default function AdminSaasView({
           </form>
 
           <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
-            <h3 className="text-base font-bold text-slate-900">
+            <h2 className="text-base font-bold text-slate-900">
               Empresas Registradas ({tenants.length})
-            </h3>
+            </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {tenants.map((t) => {
                 const isCurrent = t.id === currentUser.activeTenantId;
                 return (
                   <div
                     key={t.id}
-                    className={`p-4 rounded-2xl border transition ${
+                    className={`p-4 rounded-2xl border ${
                       isCurrent ? 'border-indigo-400 bg-indigo-50/40' : 'border-slate-200 bg-slate-50/50'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="font-bold text-slate-900 text-sm">{t.name}</p>
-                        <p className="text-[11px] font-mono text-slate-500">{t.slug}</p>
+                      <div className="min-w-0">
+                        <p className="font-bold text-slate-900 text-sm truncate">{t.name}</p>
+                        <p className="text-[11px] font-mono text-slate-500 truncate">{t.slug}</p>
                       </div>
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
                           t.active ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'
                         }`}
                       >
@@ -471,7 +653,7 @@ export default function AdminSaasView({
                       </span>
                     </div>
 
-                    <div className="mt-3 flex items-center gap-3 text-xs text-slate-600">
+                    <div className="mt-3 flex items-center gap-3 text-xs text-slate-600 tabular-nums">
                       <span>{t.users_count} usuarios</span>
                       <span>•</span>
                       <span>{t.sessions_count} sorteos</span>
@@ -482,10 +664,11 @@ export default function AdminSaasView({
                     <div className="mt-3 pt-3 border-t border-slate-200/70 flex items-center gap-2">
                       {!isCurrent ? (
                         <button
+                          type="button"
                           onClick={() => handleSwitchTenant(t)}
-                          className="flex-1 py-1.5 px-3 rounded-lg bg-slate-900 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:bg-slate-800 cursor-pointer"
+                          className="flex-1 min-h-9 py-1.5 px-3 rounded-lg bg-slate-900 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:bg-slate-800 cursor-pointer"
                         >
-                          <ArrowRightLeft className="w-3.5 h-3.5" />
+                          <i className="fa-solid fa-right-left text-xs" aria-hidden="true" />
                           <span>Entrar a este espacio</span>
                         </button>
                       ) : (
@@ -495,11 +678,12 @@ export default function AdminSaasView({
                       )}
                       {t.id !== 'tenant-default' && (
                         <button
+                          type="button"
                           onClick={() => handleToggleTenant(t)}
-                          className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 cursor-pointer"
-                          title={t.active ? 'Suspender empresa' : 'Reactivar empresa'}
+                          aria-label={t.active ? `Suspender ${t.name}` : `Reactivar ${t.name}`}
+                          className="min-h-9 min-w-9 p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 cursor-pointer"
                         >
-                          <Power className="w-3.5 h-3.5" />
+                          <i className="fa-solid fa-power-off text-xs" aria-hidden="true" />
                         </button>
                       )}
                     </div>
@@ -514,18 +698,19 @@ export default function AdminSaasView({
       {/* SECTION: LOGIN AUDIT LOGS */}
       {section === 'audit' && (
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs overflow-x-auto">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center justify-between gap-3 mb-4">
             <div>
-              <h3 className="text-base font-bold text-slate-900">Auditoría de Inicios de Sesión</h3>
+              <h2 className="text-base font-bold text-slate-900">Auditoría de Inicios de Sesión</h2>
               <p className="text-xs text-slate-500">
-                Protección activa contra fuerza bruta (máximo 5 intentos fallidos cada 15 minutos por IP y correo).
+                Protección activa contra fuerza bruta (máximo 5 intentos fallidos cada 15 min).
               </p>
             </div>
             <button
+              type="button"
               onClick={() => loadSectionData('audit')}
-              className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-9 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <i className={`fa-solid fa-arrows-rotate text-xs ${loading ? 'fa-spin' : ''}`} aria-hidden="true" />
               <span>Actualizar</span>
             </button>
           </div>
@@ -533,11 +718,11 @@ export default function AdminSaasView({
           <table className="w-full text-left text-xs sm:text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-xs text-slate-500 uppercase">
-                <th className="py-2 pr-3">Resultado</th>
-                <th className="py-2 pr-3">Correo</th>
-                <th className="py-2 pr-3">IP</th>
-                <th className="py-2 pr-3">Motivo</th>
-                <th className="py-2">Fecha</th>
+                <th scope="col" className="py-2 pr-3">Resultado</th>
+                <th scope="col" className="py-2 pr-3">Correo</th>
+                <th scope="col" className="py-2 pr-3">IP</th>
+                <th scope="col" className="py-2 pr-3">Motivo</th>
+                <th scope="col" className="py-2">Fecha</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -546,18 +731,18 @@ export default function AdminSaasView({
                   <td className="py-2.5 pr-3">
                     {log.success ? (
                       <span className="inline-flex items-center gap-1 text-emerald-700 font-bold text-xs">
-                        <CheckCircle2 className="w-4 h-4" /> Éxito
+                        <i className="fa-solid fa-circle-check" aria-hidden="true" /> Éxito
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-rose-600 font-bold text-xs">
-                        <XCircle className="w-4 h-4" /> Fallido
+                        <i className="fa-solid fa-circle-xmark" aria-hidden="true" /> Fallido
                       </span>
                     )}
                   </td>
                   <td className="py-2.5 pr-3 font-medium text-slate-800">{log.email}</td>
                   <td className="py-2.5 pr-3 font-mono text-xs text-slate-500">{log.ip}</td>
                   <td className="py-2.5 pr-3 text-xs text-slate-600">{log.reason}</td>
-                  <td className="py-2.5 text-xs text-slate-500 font-mono">
+                  <td className="py-2.5 text-xs text-slate-500 font-mono tabular-nums">
                     {new Date(log.created_at).toLocaleString('es-PE')}
                   </td>
                 </tr>
@@ -572,17 +757,18 @@ export default function AdminSaasView({
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-base font-bold text-slate-900">Respaldos Automáticos de SQLite</h3>
+              <h2 className="text-base font-bold text-slate-900">Respaldos Automáticos de SQLite</h2>
               <p className="text-xs text-slate-500">
-                El servidor crea copias de seguridad en caliente cada 24 horas en <code>data/backups/</code> y conserva los últimos 14 respaldos.
+                Copia en caliente cada 24 h en <code>data/backups/</code> con retención de 14 días.
               </p>
             </div>
             <button
+              type="button"
               onClick={handleRunBackup}
-              className="px-4 py-2 rounded-xl text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs hover:opacity-95 cursor-pointer"
+              className="min-h-10 px-4 py-2 rounded-xl text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs hover:opacity-95 cursor-pointer"
               style={{ backgroundColor: customization.primaryColor }}
             >
-              <Database className="w-4 h-4" />
+              <i className="fa-solid fa-database text-xs" aria-hidden="true" />
               <span>Crear Respaldo Ahora</span>
             </button>
           </div>
@@ -593,25 +779,157 @@ export default function AdminSaasView({
             <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
               {backups.map((b) => (
                 <div key={b.filename} className="p-3.5 flex items-center justify-between gap-3 bg-white hover:bg-slate-50">
-                  <div>
-                    <p className="text-sm font-mono font-bold text-slate-900">{b.filename}</p>
-                    <p className="text-xs text-slate-500">
+                  <div className="min-w-0">
+                    <p className="text-xs sm:text-sm font-mono font-bold text-slate-900 truncate">{b.filename}</p>
+                    <p className="text-xs text-slate-500 tabular-nums">
                       {formatBytes(b.sizeBytes)} • {new Date(b.createdAt).toLocaleString('es-PE')}
                     </p>
                   </div>
                   {isSuperAdmin && (
                     <a
                       href={`/api/admin/backups/${encodeURIComponent(b.filename)}`}
-                      className="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700 inline-flex items-center gap-1.5"
+                      className="min-h-9 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700 inline-flex items-center gap-1.5 shrink-0"
                     >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Descargar .db</span>
+                      <i className="fa-solid fa-download text-xs" aria-hidden="true" />
+                      <span>Descargar</span>
                     </a>
                   )}
                 </div>
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* EDIT USER MODAL */}
+      {editingUser && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Editar miembro del equipo"
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overscroll-contain"
+          onClick={() => setEditingUser(null)}
+        >
+          <form
+            onSubmit={handleSaveEditUser}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-2xl p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-lg font-extrabold text-slate-900">Editar Miembro</h3>
+                <p className="text-xs text-slate-500">{editingUser.email}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingUser(null)}
+                aria-label="Cerrar ventana"
+                className="min-h-9 min-w-9 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <i className="fa-solid fa-xmark" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div>
+              <label htmlFor="edit-user-name" className="block text-xs font-bold text-slate-700 mb-1">
+                Nombre
+              </label>
+              <input
+                id="edit-user-name"
+                type="text"
+                required
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="w-full min-h-10 px-3 py-2 rounded-xl border border-slate-200 text-sm"
+              />
+            </div>
+
+            {editingUser.role !== 'superadmin' && (
+              <div>
+                <label htmlFor="edit-user-role" className="block text-xs font-bold text-slate-700 mb-1">
+                  Rol
+                </label>
+                <select
+                  id="edit-user-role"
+                  value={editRole}
+                  onChange={(e) => setEditRole(e.target.value as UserRole)}
+                  className="w-full min-h-10 px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"
+                >
+                  <option value="operator">Vendedor / Operador (Solo sus boletos)</option>
+                  <option value="admin">Administrador (Control total)</option>
+                </select>
+              </div>
+            )}
+
+            <div>
+              <label htmlFor="edit-user-pass" className="block text-xs font-bold text-slate-700 mb-1">
+                Nueva contraseña (dejar vacío para no cambiar)
+              </label>
+              <input
+                id="edit-user-pass"
+                type="password"
+                minLength={6}
+                value={editPassword}
+                onChange={(e) => setEditPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full min-h-10 px-3 py-2 rounded-xl border border-slate-200 text-sm"
+              />
+            </div>
+
+            <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
+              <p className="text-xs font-bold text-amber-950">Rango de Boletos Asignado</p>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label htmlFor="edit-range-start" className="block text-[11px] font-semibold text-amber-900 mb-1">
+                    Desde N°
+                  </label>
+                  <input
+                    id="edit-range-start"
+                    type="number"
+                    min={1}
+                    inputMode="numeric"
+                    value={editRangeStart}
+                    onChange={(e) => setEditRangeStart(e.target.value)}
+                    placeholder="Sin límite"
+                    className="w-full min-h-9 px-2.5 py-1.5 rounded-lg border border-amber-200 bg-white text-sm font-mono tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="edit-range-end" className="block text-[11px] font-semibold text-amber-900 mb-1">
+                    Hasta N°
+                  </label>
+                  <input
+                    id="edit-range-end"
+                    type="number"
+                    min={1}
+                    inputMode="numeric"
+                    value={editRangeEnd}
+                    onChange={(e) => setEditRangeEnd(e.target.value)}
+                    placeholder="Sin límite"
+                    className="w-full min-h-9 px-2.5 py-1.5 rounded-lg border border-amber-200 bg-white text-sm font-mono tabular-nums"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingUser(null)}
+                className="flex-1 min-h-11 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={isSavingEdit}
+                className="flex-1 min-h-11 rounded-xl text-white text-xs font-bold shadow-xs hover:opacity-95 disabled:opacity-50 cursor-pointer"
+                style={{ backgroundColor: customization.primaryColor }}
+              >
+                {isSavingEdit ? 'Guardando…' : 'Guardar Cambios'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

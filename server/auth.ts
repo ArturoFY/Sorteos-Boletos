@@ -20,6 +20,8 @@ export interface AuthUserContext {
   tenantId: string;
   tenantName: string;
   activeTenantId: string;
+  ticketRangeStart: number | null;
+  ticketRangeEnd: number | null;
 }
 
 export interface AuthenticatedRequest extends Request {
@@ -162,11 +164,19 @@ export function seedDefaultUsers(): void {
 export function verifyUserCredentials(
   email: string,
   password: string
-): { email: string; tenantId: string; role: UserRole; name: string } | null {
+): {
+  email: string;
+  tenantId: string;
+  role: UserRole;
+  name: string;
+  ticketRangeStart: number | null;
+  ticketRangeEnd: number | null;
+} | null {
   const normalized = email.trim().toLowerCase();
   const row = db
     .prepare(
-      `SELECT u.email, u.password_hash, u.tenant_id, u.role, u.name, u.active, t.active as tenant_active
+      `SELECT u.email, u.password_hash, u.tenant_id, u.role, u.name, u.active,
+              u.ticket_range_start, u.ticket_range_end, t.active as tenant_active
        FROM users u
        LEFT JOIN tenants t ON t.id = u.tenant_id
        WHERE u.email = ?`
@@ -179,6 +189,8 @@ export function verifyUserCredentials(
         role: UserRole;
         name: string;
         active: number;
+        ticket_range_start: number | null;
+        ticket_range_end: number | null;
         tenant_active: number | null;
       }
     | undefined;
@@ -193,6 +205,8 @@ export function verifyUserCredentials(
     tenantId: row.tenant_id || DEFAULT_TENANT_ID,
     role: row.role || 'admin',
     name: row.name || 'Administrador',
+    ticketRangeStart: row.ticket_range_start ?? null,
+    ticketRangeEnd: row.ticket_range_end ?? null,
   };
 }
 
@@ -244,6 +258,7 @@ export function getAuthContextFromToken(token?: string): AuthUserContext | null 
     .prepare(
       `SELECT s.user_email, s.active_tenant_id, s.expires_at,
               u.name, u.role, u.tenant_id, u.active as user_active,
+              u.ticket_range_start, u.ticket_range_end,
               t.name as tenant_name, t.active as tenant_active
        FROM auth_sessions s
        JOIN users u ON u.email = s.user_email
@@ -259,6 +274,8 @@ export function getAuthContextFromToken(token?: string): AuthUserContext | null 
         role: UserRole;
         tenant_id: string;
         user_active: number;
+        ticket_range_start: number | null;
+        ticket_range_end: number | null;
         tenant_name: string | null;
         tenant_active: number | null;
       }
@@ -283,6 +300,8 @@ export function getAuthContextFromToken(token?: string): AuthUserContext | null 
     tenantId: effectiveTenantId || DEFAULT_TENANT_ID,
     activeTenantId: effectiveTenantId || DEFAULT_TENANT_ID,
     tenantName: row.tenant_name || 'Vida C Plus',
+    ticketRangeStart: row.ticket_range_start ?? null,
+    ticketRangeEnd: row.ticket_range_end ?? null,
   };
 }
 

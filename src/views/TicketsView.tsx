@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Sparkles,
   Check,
@@ -7,7 +7,6 @@ import {
   RotateCcw,
   Gift,
   ArrowRight,
-  Ticket as TicketIcon,
   Upload,
 } from 'lucide-react';
 import { ParticipantData, Ticket, TicketConfig } from '../types/ticket';
@@ -35,6 +34,8 @@ import { useNotification } from '../context/NotificationContext';
 interface TicketsViewProps {
   sessionId: string | null;
   userRole?: UserRole;
+  ticketRangeStart?: number | null;
+  ticketRangeEnd?: number | null;
   tickets: Ticket[];
   setTickets: React.Dispatch<React.SetStateAction<Ticket[]>>;
   ticketConfig: TicketConfig;
@@ -67,6 +68,8 @@ export function ticketToParticipant(ticket: Ticket, config: TicketConfig): Parti
 export default function TicketsView({
   sessionId,
   userRole = 'admin',
+  ticketRangeStart = null,
+  ticketRangeEnd = null,
   tickets,
   setTickets,
   ticketConfig,
@@ -94,6 +97,15 @@ export default function TicketsView({
   const [isBatchOpen, setIsBatchOpen] = useState(false);
   const [verifyModalTicket, setVerifyModalTicket] = useState<Ticket | null>(null);
   const [lastEmittedNotification, setLastEmittedNotification] = useState<Ticket | null>(null);
+
+  // Automatically apply the company's configured logo to Digital Tickets
+  const effectiveTicketConfig = useMemo<TicketConfig>(
+    () => ({
+      ...ticketConfig,
+      customLogoUrl: customization.logoUrl || ticketConfig.customLogoUrl || null,
+    }),
+    [ticketConfig, customization.logoUrl]
+  );
 
   const previewTicket: Ticket = {
     id: 'live-preview',
@@ -380,7 +392,7 @@ export default function TicketsView({
             style={{ backgroundColor: customization.primaryColor }}
             aria-hidden="true"
           >
-            <TicketIcon className="w-5 h-5" />
+            <i className="fa-solid fa-ticket text-base" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
@@ -388,6 +400,11 @@ export default function TicketsView({
               <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold tabular-nums border border-amber-300">
                 {tickets.length} emitidos
               </span>
+              {ticketRangeStart != null && ticketRangeEnd != null && (
+                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-mono font-bold border border-indigo-200">
+                  Mi rango: {effectiveTicketConfig.numberPrefix}{padTicketNumber(ticketRangeStart, effectiveTicketConfig.numberPadding)}–{effectiveTicketConfig.numberPrefix}{padTicketNumber(ticketRangeEnd, effectiveTicketConfig.numberPadding)}
+                </span>
+              )}
             </div>
             <p className="text-xs text-slate-500">
               Correlativo atómico con QR verificable y sincronización automática con Participantes.
@@ -448,7 +465,7 @@ export default function TicketsView({
               <p className="font-extrabold text-amber-950 flex items-center gap-1.5 flex-wrap">
                 <span>Boleto guardado con QR</span>
                 <span className="font-mono tabular-nums text-[#b45309] font-black">
-                  {ticketConfig.numberPrefix}
+                  {effectiveTicketConfig.numberPrefix}
                   {lastEmittedNotification.formattedNumber}
                 </span>
                 {lastEmittedNotification.verificationCode && (
@@ -467,16 +484,18 @@ export default function TicketsView({
             <button
               type="button"
               onClick={() => setVerifyModalTicket(lastEmittedNotification)}
-              className="min-h-9 px-3 py-1.5 bg-[#ffb700] hover:bg-[#f5a800] text-amber-950 rounded-xl text-xs font-black cursor-pointer shadow-xs"
+              className="min-h-9 px-3 py-1.5 bg-[#25D366] hover:bg-[#1ebe5d] text-white rounded-xl text-xs font-black cursor-pointer shadow-xs inline-flex items-center gap-1.5"
             >
-              WhatsApp
+              <i className="fa-brands fa-whatsapp text-sm" aria-hidden="true" />
+              <span>WhatsApp</span>
             </button>
             <button
               type="button"
-              onClick={() => downloadTicketPDF(lastEmittedNotification, ticketConfig)}
-              className="min-h-9 px-3 py-1.5 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 rounded-xl text-xs font-bold cursor-pointer"
+              onClick={() => downloadTicketPDF(lastEmittedNotification, effectiveTicketConfig)}
+              className="min-h-9 px-3 py-1.5 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1"
             >
-              PDF
+              <i className="fa-solid fa-file-pdf text-red-600" aria-hidden="true" />
+              <span>PDF</span>
             </button>
             <button
               type="button"
@@ -497,17 +516,19 @@ export default function TicketsView({
             currentData={formData}
             onChangeData={setFormData}
             currentNumber={ticketConfig.nextNumber}
-            config={ticketConfig}
+            config={effectiveTicketConfig}
             onUpdateConfig={setTicketConfig}
             onSaveTicketAndNext={handleSaveTicketAndNext}
             onResetFields={handleResetFields}
+            ticketRangeStart={ticketRangeStart}
+            ticketRangeEnd={ticketRangeEnd}
           />
         </div>
 
         <div className="xl:col-span-7 w-full flex flex-col">
           <TicketPreview
             currentTicket={previewTicket}
-            config={ticketConfig}
+            config={effectiveTicketConfig}
             onUpdateVariant={(variant) =>
               setTicketConfig((prev) => ({ ...prev, ticketVariant: variant }))
             }
@@ -520,17 +541,18 @@ export default function TicketsView({
       <section className="pt-1">
         <TicketHistory
           tickets={tickets}
-          config={ticketConfig}
+          config={effectiveTicketConfig}
           onSelectTicket={handleSelectTicketFromHistory}
           onDeleteTicket={handleDeleteTicket}
           onClearAllTickets={handleClearAllTickets}
           onOpenWhatsAppModal={(t) => setVerifyModalTicket(t)}
+          canClearAll={!isOperator}
         />
       </section>
 
       {/* Modals */}
       <TicketSettingsModal
-        config={ticketConfig}
+        config={effectiveTicketConfig}
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
         onSaveConfig={setTicketConfig}
@@ -539,13 +561,13 @@ export default function TicketsView({
       <BatchGeneratorModal
         isOpen={isBatchOpen}
         onClose={() => setIsBatchOpen(false)}
-        config={ticketConfig}
+        config={effectiveTicketConfig}
         onAddBatchTickets={handleAddBatchTickets}
       />
 
       <WhatsAppVerifyModal
         ticket={verifyModalTicket}
-        config={ticketConfig}
+        config={effectiveTicketConfig}
         isOpen={!!verifyModalTicket}
         onClose={() => setVerifyModalTicket(null)}
         onMarkAsDelivered={handleMarkTicketDelivered}

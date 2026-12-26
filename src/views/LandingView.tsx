@@ -41,9 +41,13 @@ export default function LandingView({ onGoToLogin, onVerifyCode }: LandingViewPr
       <header className="sticky top-0 z-30 bg-[#FFF9F4]/90 backdrop-blur-xl border-b border-orange-100/80">
         <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#F25019] to-amber-500 flex items-center justify-center shadow-xs" aria-hidden="true">
-              <Ticket className="w-5 h-5 text-white" />
-            </div>
+            <img
+              src="/favicon.png"
+              alt="SorteoFlow"
+              width={36}
+              height={36}
+              className="w-9 h-9 rounded-xl shadow-xs object-cover"
+            />
             <div>
               <span className="font-extrabold text-base tracking-tight text-slate-950 block leading-none" translate="no">
                 SorteoFlow

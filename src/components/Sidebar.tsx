@@ -1,21 +1,5 @@
 import React from 'react';
-import { 
-  Play, 
-  Users, 
-  Gift, 
-  History, 
-  Settings, 
-  FolderOpen, 
-  LogOut, 
-  ChevronLeft, 
-  ChevronRight, 
-  X,
-  Sparkles,
-  Trophy,
-  Lock,
-  Ticket,
-  Shield
-} from 'lucide-react';
+import { X, Lock } from 'lucide-react';
 import { Customization } from '../types';
 import type { UserRole } from '../utils/auth';
 
@@ -23,7 +7,7 @@ export interface TabItem {
   id: string;
   label: string;
   shortLabel: string;
-  icon: React.ElementType;
+  faIcon: string;
   badgeCount?: number;
   requiresAuth?: boolean;
 }
@@ -69,53 +53,53 @@ export default function Sidebar({
       id: 'sessions', 
       label: 'Mis Sorteos', 
       shortLabel: 'Sorteos',
-      icon: FolderOpen 
+      faIcon: 'fa-solid fa-folder-open'
     },
     { 
       id: 'tickets', 
       label: 'Boletos', 
       shortLabel: 'Boletos',
-      icon: Ticket,
+      faIcon: 'fa-solid fa-ticket',
       badgeCount: stats?.ticketsCount
     },
     { 
       id: 'participants', 
       label: 'Participantes', 
       shortLabel: 'Lista',
-      icon: Users,
+      faIcon: 'fa-solid fa-users',
       badgeCount: stats?.participantsCount
     },
     { 
       id: 'prizes', 
       label: 'Premios', 
       shortLabel: 'Premios',
-      icon: Gift,
+      faIcon: 'fa-solid fa-gift',
       badgeCount: stats?.prizesCount
     },
     { 
       id: 'raffle', 
       label: 'Sorteo en Vivo', 
       shortLabel: 'Sortear',
-      icon: Play 
+      faIcon: 'fa-solid fa-play'
     },
     { 
       id: 'history', 
       label: 'Historial y Actas', 
       shortLabel: 'Historial',
-      icon: History,
+      faIcon: 'fa-solid fa-clock-rotate-left',
       badgeCount: stats?.winnersCount
     },
     { 
       id: 'admin-saas', 
       label: userRole === 'superadmin' ? 'SaaS & Equipo' : 'Equipo & Backups', 
       shortLabel: 'Equipo',
-      icon: Shield 
+      faIcon: 'fa-solid fa-shield-halved'
     },
     { 
       id: 'settings', 
       label: 'Configuración', 
       shortLabel: 'Ajustes',
-      icon: Settings,
+      faIcon: 'fa-solid fa-gear',
       requiresAuth: true
     },
   ];
@@ -137,14 +121,14 @@ export default function Sidebar({
       {isMobileOpen && (
         <div 
           onClick={() => setIsMobileOpen(false)}
-          className="lg:hidden fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-xs transition-opacity"
+          className="lg:hidden fixed inset-0 z-40 bg-slate-900/45"
           aria-hidden="true"
         />
       )}
 
-      {/* Main Sidebar Element */}
+      {/* Main Sidebar Element — GPU-only transform on mobile, instant collapse on desktop */}
       <aside 
-        className={`fixed lg:static top-0 bottom-0 left-0 z-40 flex flex-col bg-white border-r border-slate-200 transition-all duration-300 ease-in-out select-none shadow-sm ${
+        className={`fixed lg:static top-0 bottom-0 left-0 z-40 flex flex-col bg-white border-r border-slate-200 transition-transform duration-200 ease-out will-change-transform lg:transition-none select-none shadow-sm ${
           isMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         } ${isCollapsed ? 'lg:w-[76px]' : 'lg:w-64'} w-72`}
       >
@@ -164,7 +148,7 @@ export default function Sidebar({
                 className="w-9 h-9 rounded-xl flex items-center justify-center text-white font-black text-base shadow-sm shrink-0"
                 style={{ backgroundColor: customization.primaryColor }}
               >
-                <Trophy className="w-5 h-5 text-white" />
+                <i className="fa-solid fa-trophy text-white text-sm" aria-hidden="true" />
               </div>
             )}
 
@@ -212,8 +196,8 @@ export default function Sidebar({
                     {userEmail}
                   </p>
                   <p className="text-[10px] text-emerald-600 font-semibold flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                    Administrador Activo
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    {userRole === 'operator' ? 'Vendedor Activo' : userRole === 'superadmin' ? 'Superadmin Activo' : 'Administrador Activo'}
                   </p>
                 </div>
               </div>
@@ -230,7 +214,6 @@ export default function Sidebar({
           )}
 
           {tabs.map((tab) => {
-            const Icon = tab.icon;
             const isActive = currentTab === tab.id;
             
             return (
@@ -251,8 +234,8 @@ export default function Sidebar({
                 }}
               >
                 <div className={`flex items-center gap-3 min-w-0 ${isCollapsed ? 'justify-center' : ''}`}>
-                  <div className="relative shrink-0">
-                    <Icon className="w-5 h-5" aria-hidden="true" />
+                  <div className="relative shrink-0 w-5 text-center">
+                    <i className={`${tab.faIcon} text-base`} aria-hidden="true" />
                     {isCollapsed && tab.badgeCount !== undefined && tab.badgeCount > 0 && (
                       <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-slate-900 text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
                         {tab.badgeCount > 99 ? '99+' : tab.badgeCount}
@@ -286,17 +269,18 @@ export default function Sidebar({
         <div className="p-3 border-t border-slate-100 space-y-1">
           {/* Collapse toggle (Desktop only) */}
           <button
+            type="button"
             onClick={() => setIsCollapsed(prev => !prev)}
-            className={`hidden lg:flex items-center gap-3 w-full px-3 py-2 rounded-xl text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors ${
+            className={`hidden lg:flex items-center gap-3 w-full px-3 py-2 rounded-xl text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 cursor-pointer ${
               isCollapsed ? 'justify-center' : ''
             }`}
             title={isCollapsed ? 'Expandir menú' : 'Contraer menú'}
           >
             {isCollapsed ? (
-              <ChevronRight className="w-4 h-4" />
+              <i className="fa-solid fa-chevron-right text-xs" aria-hidden="true" />
             ) : (
               <>
-                <ChevronLeft className="w-4 h-4" />
+                <i className="fa-solid fa-chevron-left text-xs" aria-hidden="true" />
                 <span>Plegar Menú</span>
               </>
             )}
@@ -305,13 +289,14 @@ export default function Sidebar({
           {/* Logout button */}
           {onLogout && (
             <button
+              type="button"
               onClick={onLogout}
-              className={`flex items-center gap-3 w-full px-3 py-2 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50 hover:text-rose-700 transition-colors ${
+              className={`flex items-center gap-3 w-full px-3 py-2 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50 hover:text-rose-700 cursor-pointer ${
                 isCollapsed ? 'justify-center' : ''
               }`}
               title="Cerrar sesión"
             >
-              <LogOut className="w-4 h-4 shrink-0" />
+              <i className="fa-solid fa-right-from-bracket text-sm shrink-0" aria-hidden="true" />
               {!isCollapsed && <span>Cerrar Sesión</span>}
             </button>
           )}

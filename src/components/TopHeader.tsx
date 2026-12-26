@@ -74,7 +74,7 @@ export default function TopHeader({
   const currentTitle = TAB_TITLES[currentTab] || 'Panel';
 
   return (
-    <header className="h-14 shrink-0 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-3 sm:px-5 flex items-center justify-between gap-3 sticky top-0 z-30 select-none">
+    <header className="h-14 shrink-0 bg-white border-b border-slate-200/90 px-3 sm:px-5 flex items-center justify-between gap-3 sticky top-0 z-30 select-none">
       {/* Left: Drawer/Sidebar Toggle + Current View Context */}
       <div className="flex items-center gap-2.5 min-w-0">
         <button
@@ -84,7 +84,7 @@ export default function TopHeader({
           aria-label={isSidebarCollapsed ? 'Expandir menú lateral' : 'Contraer menú lateral'}
           title={isSidebarCollapsed ? 'Expandir menú' : 'Contraer menú'}
         >
-          <Menu className="w-5 h-5 lg:hidden" aria-hidden="true" />
+          <i className="fa-solid fa-bars text-base lg:hidden" aria-hidden="true" />
           {isSidebarCollapsed ? (
             <PanelLeftOpen className="w-5 h-5 hidden lg:block" aria-hidden="true" />
           ) : (
@@ -115,7 +115,7 @@ export default function TopHeader({
             <span
               role="status"
               aria-live="polite"
-              className="text-[11px] font-semibold text-indigo-600 animate-pulse shrink-0"
+              className="text-[11px] font-semibold text-indigo-600 shrink-0"
             >
               Guardando…
             </span>
@@ -133,7 +133,7 @@ export default function TopHeader({
             aria-label="Compartir sorteo a pantalla o televisor"
             title="Proyectar en TV o proyector"
           >
-            <Tv className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <i className="fa-solid fa-tv text-xs shrink-0" aria-hidden="true" />
             <span className="hidden sm:inline">Proyectar</span>
             {viewerCount > 0 && (
               <span

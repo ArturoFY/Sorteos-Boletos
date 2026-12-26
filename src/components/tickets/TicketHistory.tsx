@@ -5,7 +5,6 @@ import {
   Trash2,
   Eye,
   FileSpreadsheet,
-  MessageCircle,
   AlertTriangle,
   Phone,
   CheckCircle2,
@@ -24,6 +23,7 @@ interface TicketHistoryProps {
   onDeleteTicket: (ticketId: string) => void;
   onClearAllTickets: () => void;
   onOpenWhatsAppModal?: (ticket: Ticket) => void;
+  canClearAll?: boolean;
 }
 
 export const TicketHistory: React.FC<TicketHistoryProps> = ({
@@ -33,6 +33,7 @@ export const TicketHistory: React.FC<TicketHistoryProps> = ({
   onDeleteTicket,
   onClearAllTickets,
   onOpenWhatsAppModal,
+  canClearAll = true,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'delivered' | 'issued'>('all');
@@ -126,7 +127,7 @@ export const TicketHistory: React.FC<TicketHistoryProps> = ({
             <span>Exportar Excel</span>
           </button>
 
-          {tickets.length > 0 &&
+          {canClearAll && tickets.length > 0 &&
             (confirmClear ? (
               <div className="flex items-center gap-1.5">
                 <button
@@ -243,9 +244,9 @@ export const TicketHistory: React.FC<TicketHistoryProps> = ({
                       type="button"
                       onClick={() => handleShare(ticket)}
                       aria-label={`Enviar boleto ${ticket.formattedNumber} por WhatsApp`}
-                      className="min-h-10 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="min-h-10 px-3 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                      <i className="fa-brands fa-whatsapp text-sm" aria-hidden="true" />
                       <span>WhatsApp</span>
                     </button>
                     <ActionMenu
@@ -267,7 +268,7 @@ export const TicketHistory: React.FC<TicketHistoryProps> = ({
             className="hidden md:block overflow-x-auto max-h-[460px] overflow-y-auto rounded-xl border border-amber-200 bg-[#fffdfa]"
           >
             <table className="w-full text-left text-xs text-amber-950">
-              <thead className="bg-amber-100/80 text-amber-900 uppercase text-[10px] font-black tracking-wider sticky top-0 backdrop-blur-xs border-b border-amber-200 z-10">
+              <thead className="bg-amber-100 text-amber-900 uppercase text-[10px] font-black tracking-wider sticky top-0 border-b border-amber-200 z-10">
                 <tr>
                   <th scope="col" className="py-3 px-3">Boleto</th>
                   <th scope="col" className="py-3 px-3">Participante</th>
@@ -320,9 +321,9 @@ export const TicketHistory: React.FC<TicketHistoryProps> = ({
                           type="button"
                           onClick={() => handleShare(ticket)}
                           aria-label={`Enviar boleto ${ticket.formattedNumber} por WhatsApp`}
-                          className="min-h-9 px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold inline-flex items-center gap-1 cursor-pointer"
+                          className="min-h-9 px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold inline-flex items-center gap-1.5 cursor-pointer"
                         >
-                          <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                          <i className="fa-brands fa-whatsapp text-sm text-[#25D366]" aria-hidden="true" />
                           <span>WhatsApp</span>
                         </button>
                         <ActionMenu

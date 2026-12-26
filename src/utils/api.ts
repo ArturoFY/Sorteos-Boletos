@@ -17,6 +17,8 @@ export interface ManagedUser {
   tenant_id: string;
   tenant_name?: string;
   active: number;
+  ticket_range_start: number | null;
+  ticket_range_end: number | null;
   created_at: string;
 }
 
@@ -197,6 +199,8 @@ export async function createUserApi(payload: {
   password: string;
   name: string;
   role: UserRole;
+  ticketRangeStart?: number | null;
+  ticketRangeEnd?: number | null;
 }): Promise<ManagedUser> {
   const data = await apiFetch<{ user: ManagedUser }>('/api/admin/users', {
     method: 'POST',
@@ -207,7 +211,14 @@ export async function createUserApi(payload: {
 
 export async function updateUserApi(
   id: number,
-  payload: { active?: boolean; role?: UserRole; name?: string; newPassword?: string }
+  payload: {
+    active?: boolean;
+    role?: UserRole;
+    name?: string;
+    newPassword?: string;
+    ticketRangeStart?: number | null;
+    ticketRangeEnd?: number | null;
+  }
 ): Promise<void> {
   await apiFetch(`/api/admin/users/${id}`, {
     method: 'PATCH',

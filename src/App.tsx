@@ -887,6 +887,8 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
               <TicketsView
                 sessionId={activeSessionId}
                 userRole={userRole}
+                ticketRangeStart={authUser?.ticketRangeStart}
+                ticketRangeEnd={authUser?.ticketRangeEnd}
                 tickets={tickets}
                 setTickets={setTickets}
                 ticketConfig={ticketConfig}

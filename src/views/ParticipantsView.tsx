@@ -424,37 +424,48 @@ export default function ParticipantsView({
   };
 
   return (
-    <div className="w-full animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-4">
-        <div>
-          <h2 className="text-3xl font-bold text-gray-800">Participantes</h2>
-          <p className="text-gray-500 mt-1">Sube, busca, depura duplicados y gestiona la lista de participantes.</p>
+    <div className="w-full">
+      <div className="flex flex-col md:flex-row md:items-center justify-between mb-5 gap-3">
+        <div className="min-w-0">
+          <h2 className="text-xl sm:text-3xl font-extrabold text-gray-800">Participantes</h2>
+          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+            Sube, busca, depura duplicados y gestiona la lista del sorteo.
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+
+        {/* Single-line compact horizontal action bar on mobile & desktop */}
+        <div className="flex items-center gap-1.5 sm:gap-2.5 overflow-x-auto pb-0.5 shrink-0">
           {rawParticipants.length > 0 && onNextStep && (
             <button
+              type="button"
               onClick={onNextStep}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-white font-medium transition-transform hover:scale-105 shadow-sm cursor-pointer"
+              className="min-h-9 sm:min-h-10 flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-white text-xs font-bold shadow-xs cursor-pointer whitespace-nowrap shrink-0"
               style={{ backgroundColor: customization.primaryColor }}
             >
-              <span>Configurar Premios</span>
-              <ChevronRight className="w-4 h-4" />
+              <i className="fa-solid fa-gift text-[11px]" aria-hidden="true" />
+              <span className="sm:hidden">Premios</span>
+              <span className="hidden sm:inline">Configurar Premios</span>
+              <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           )}
           <button
+            type="button"
             onClick={handleAddClick}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 font-medium transition-colors shadow-xs cursor-pointer"
+            className="min-h-9 sm:min-h-10 flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold shadow-xs cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Plus className="w-4 h-4" />
-            Añadir Manualmente
+            <i className="fa-solid fa-user-plus text-[11px] text-indigo-600" aria-hidden="true" />
+            <span className="sm:hidden">Añadir</span>
+            <span className="hidden sm:inline">Añadir Manualmente</span>
           </button>
           {rawParticipants.length > 0 && (
             <button
+              type="button"
               onClick={clearData}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-red-600 bg-red-50 hover:bg-red-100 font-medium transition-colors cursor-pointer"
+              className="min-h-9 sm:min-h-10 flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-red-600 bg-red-50 hover:bg-red-100 border border-red-200/80 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Trash2 className="w-4 h-4" />
-              Limpiar Lista
+              <i className="fa-solid fa-trash-can text-[11px]" aria-hidden="true" />
+              <span className="sm:hidden">Limpiar</span>
+              <span className="hidden sm:inline">Limpiar Lista</span>
             </button>
           )}
         </div>

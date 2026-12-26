@@ -7,6 +7,8 @@ export interface AuthUser {
   tenantId: string;
   activeTenantId: string;
   tenantName: string;
+  ticketRangeStart?: number | null;
+  ticketRangeEnd?: number | null;
 }
 
 export interface AuthSession {
@@ -33,6 +35,51 @@ export async function fetchAuthSession(): Promise<AuthSession> {
   }
 }
 
+const REMEMBERED_LOGIN_KEY = 'sorteoflow_remembered_login';
+
+export interface RememberedCredentials {
+  email: string;
+  password: string;
+  remember: boolean;
+}
+
+export function getRememberedCredentials(): RememberedCredentials | null {
+  try {
+    const raw = localStorage.getItem(REMEMBERED_LOGIN_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.email === 'string' && typeof parsed.password === 'string') {
+      return {
+        email: parsed.email,
+        password: parsed.password,
+        remember: true,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveRememberedCredentials(email: string, password: string): void {
+  try {
+    localStorage.setItem(
+      REMEMBERED_LOGIN_KEY,
+      JSON.stringify({ email: email.trim(), password, remember: true })
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function clearRememberedCredentials(): void {
+  try {
+    localStorage.removeItem(REMEMBERED_LOGIN_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
 export async function loginWithCredentials(
   email: string,
   password: string,
@@ -48,6 +95,11 @@ export async function loginWithCredentials(
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       return { ok: false, error: data?.error || 'Credenciales inválidas.' };
+    }
+    if (remember) {
+      saveRememberedCredentials(email, password);
+    } else {
+      clearRememberedCredentials();
     }
     return { ok: true, email: data.email, user: data.user };
   } catch {

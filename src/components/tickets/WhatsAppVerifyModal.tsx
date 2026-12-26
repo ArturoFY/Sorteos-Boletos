@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Copy, Check, MessageCircle, X, Download, FileText } from 'lucide-react';
+import { Copy, Check, X, Download, FileText } from 'lucide-react';
 import { Ticket, TicketConfig } from '../../types/ticket';
 import { copyTicketImageToClipboard, downloadTicketImage, downloadTicketPDF } from '../../utils/ticketCanvas';
 import { getWhatsAppUrl } from '../../utils/whatsapp';
@@ -51,12 +51,13 @@ export const WhatsAppVerifyModal: React.FC<WhatsAppVerifyModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-      <div className="bg-white border border-amber-300 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3 sm:p-4">
+      <div className="bg-white border border-amber-300 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden flex flex-col">
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-amber-100 bg-amber-50/60 flex items-center justify-between">
           <div>
             <h3 className="text-base font-black text-amber-950 flex items-center gap-2">
+              <i className="fa-brands fa-whatsapp text-[#25D366] text-lg" aria-hidden="true" />
               <span>Enviar Boleto por WhatsApp</span>
               <span className="text-xs px-2 py-0.5 rounded-md bg-[#ffb700]/30 text-[#b45309] font-mono font-bold border border-amber-300">
                 {config.numberPrefix}{ticket.formattedNumber}
@@ -68,7 +69,8 @@ export const WhatsAppVerifyModal: React.FC<WhatsAppVerifyModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-neutral-400 hover:text-neutral-700 rounded-lg hover:bg-amber-100 transition cursor-pointer"
+            aria-label="Cerrar ventana"
+            className="p-1.5 text-neutral-400 hover:text-neutral-700 rounded-lg hover:bg-amber-100 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -98,7 +100,7 @@ export const WhatsAppVerifyModal: React.FC<WhatsAppVerifyModalProps> = ({
 
             <button
               onClick={handleCopyImage}
-              className={`w-full py-3 px-4 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer shadow-xs ${
+              className={`w-full py-3 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-2 cursor-pointer shadow-xs ${
                 copiedImage
                   ? 'bg-emerald-600 text-white font-extrabold'
                   : 'bg-white hover:bg-amber-100/70 text-amber-950 border border-amber-300'
@@ -121,7 +123,7 @@ export const WhatsAppVerifyModal: React.FC<WhatsAppVerifyModalProps> = ({
           {/* Paso 2: Abrir Chat WhatsApp */}
           <div className="p-3.5 bg-amber-50/50 rounded-xl border border-amber-200/90 space-y-2">
             <span className="text-xs font-bold text-amber-950 flex items-center gap-2">
-              <span className="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[11px] font-black">
+              <span className="w-5 h-5 rounded-full bg-[#25D366] text-white flex items-center justify-center text-[11px] font-black">
                 2
               </span>
               Abrir chat y presionar Pegar (Ctrl + V)
@@ -129,9 +131,9 @@ export const WhatsAppVerifyModal: React.FC<WhatsAppVerifyModalProps> = ({
 
             <button
               onClick={handleOpenWhatsApp}
-              className="w-full py-3.5 px-4 bg-[#ffb700] hover:bg-[#f5a800] active:scale-[0.99] text-amber-950 font-black rounded-xl text-xs sm:text-sm transition flex items-center justify-center gap-2 cursor-pointer shadow-sm shadow-amber-200"
+              className="w-full py-3.5 px-4 bg-[#25D366] hover:bg-[#1ebe5d] text-white font-black rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-sm"
             >
-              <MessageCircle className="w-4 h-4 fill-amber-950 text-[#ffb700]" />
+              <i className="fa-brands fa-whatsapp text-lg" aria-hidden="true" />
               <span>Abrir Chat por WhatsApp</span>
             </button>
 
@@ -147,14 +149,14 @@ export const WhatsAppVerifyModal: React.FC<WhatsAppVerifyModalProps> = ({
             <div className="flex items-center gap-2">
               <button
                 onClick={handleDownloadPDF}
-                className="text-[11px] font-bold text-amber-900 hover:text-amber-950 flex items-center gap-1 cursor-pointer bg-amber-100/60 hover:bg-amber-100 px-2 py-1 rounded-lg transition"
+                className="text-[11px] font-bold text-amber-900 hover:text-amber-950 flex items-center gap-1 cursor-pointer bg-amber-100/60 hover:bg-amber-100 px-2 py-1 rounded-lg"
               >
                 <FileText className="w-3.5 h-3.5 text-[#d97706]" />
                 <span>Boleto en PDF</span>
               </button>
               <button
                 onClick={handleDownloadPNG}
-                className="text-[11px] font-bold text-amber-900 hover:text-amber-950 flex items-center gap-1 cursor-pointer bg-amber-100/60 hover:bg-amber-100 px-2 py-1 rounded-lg transition"
+                className="text-[11px] font-bold text-amber-900 hover:text-amber-950 flex items-center gap-1 cursor-pointer bg-amber-100/60 hover:bg-amber-100 px-2 py-1 rounded-lg"
               >
                 <Download className="w-3.5 h-3.5 text-[#ffb700]" />
                 <span>Boleto PNG</span>
@@ -163,7 +165,7 @@ export const WhatsAppVerifyModal: React.FC<WhatsAppVerifyModalProps> = ({
 
             <button
               onClick={onClose}
-              className="px-3 py-1.5 bg-amber-100/80 hover:bg-amber-200 text-amber-950 rounded-lg text-xs font-bold cursor-pointer transition"
+              className="px-3 py-1.5 bg-amber-100/80 hover:bg-amber-200 text-amber-950 rounded-lg text-xs font-bold cursor-pointer"
             >
               Listo
             </button>

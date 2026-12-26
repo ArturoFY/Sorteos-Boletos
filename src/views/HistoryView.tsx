@@ -257,32 +257,47 @@ export default function HistoryView({
 
   const selectedWinner = selectedWinnerIndex !== null ? winners[selectedWinnerIndex] : null;
 
+  const uniquePrizesWon = useMemo(() => {
+    return new Set(winners.map((w) => w.prize?.id || w.prize?.name)).size;
+  }, [winners]);
+
+  const lastWinnerTime = winners.length > 0
+    ? new Date(winners[winners.length - 1].date).toLocaleTimeString('es-PE', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '—';
+
   return (
-    <div className="w-full animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 gap-4">
-        <div>
-          <h2 className="text-3xl font-bold text-gray-800">Historial de Ganadores</h2>
-          <p className="text-gray-500 mt-1">
-            Consulta, busca, pagina, exporta actas y administra a los ganadores del sorteo.
+    <div className="w-full">
+      <div className="flex flex-col md:flex-row md:items-center justify-between mb-5 gap-3">
+        <div className="min-w-0">
+          <h2 className="text-xl sm:text-3xl font-extrabold text-gray-800">Historial y Actas</h2>
+          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+            Actas oficiales, certificados individuales y control de ganadores en vivo.
           </p>
         </div>
+
         {winners.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button 
+          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-0.5 shrink-0">
+            <button
+              type="button"
               onClick={exportPDF}
-              className="px-3.5 py-2 rounded-xl font-medium transition-all hover:bg-gray-100 border border-gray-200 flex items-center gap-1.5 text-xs text-gray-700 bg-white shadow-xs cursor-pointer"
+              className="min-h-9 sm:min-h-10 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl font-bold hover:bg-gray-50 border border-gray-200 flex items-center gap-1.5 text-xs text-gray-700 bg-white shadow-xs cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Download className="w-3.5 h-3.5" />
-              Acta PDF
+              <i className="fa-solid fa-file-pdf text-red-600" aria-hidden="true" />
+              <span>Acta PDF</span>
             </button>
-            <button 
+            <button
+              type="button"
               onClick={exportCSV}
-              className="px-3.5 py-2 rounded-xl font-medium transition-all hover:bg-gray-100 border border-gray-200 flex items-center gap-1.5 text-xs text-gray-700 bg-white shadow-xs cursor-pointer"
+              className="min-h-9 sm:min-h-10 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl font-bold hover:bg-gray-50 border border-gray-200 flex items-center gap-1.5 text-xs text-gray-700 bg-white shadow-xs cursor-pointer whitespace-nowrap shrink-0"
             >
-              <FileText className="w-3.5 h-3.5" />
-              CSV
+              <i className="fa-solid fa-file-csv text-emerald-600" aria-hidden="true" />
+              <span>CSV</span>
             </button>
-            <button 
+            <button
+              type="button"
               onClick={() => {
                 confirm({
                   title: '¿Limpiar todo el historial de ganadores?',
@@ -297,25 +312,77 @@ export default function HistoryView({
                   }
                 });
               }}
-              className="px-3.5 py-2 rounded-xl font-medium transition-all hover:bg-red-100 border border-red-200 flex items-center gap-1.5 text-xs text-red-600 bg-red-50 cursor-pointer"
+              className="min-h-9 sm:min-h-10 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl font-bold hover:bg-red-100 border border-red-200 flex items-center gap-1.5 text-xs text-red-600 bg-red-50 cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Trash2 className="w-3.5 h-3.5" />
-              Limpiar Todo
+              <i className="fa-solid fa-trash-can" aria-hidden="true" />
+              <span className="sm:hidden">Limpiar</span>
+              <span className="hidden sm:inline">Limpiar Todo</span>
             </button>
           </div>
         )}
       </div>
 
+      {/* Horizontal 3-column KPI Summary Bar (ready for draw day on mobile & desktop) */}
+      <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-5">
+        <div className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center bg-amber-50 text-amber-600 shrink-0">
+            <i className="fa-solid fa-trophy text-sm sm:text-base" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase leading-tight truncate">
+              Ganadores
+            </div>
+            <div className="text-lg sm:text-xl font-black text-slate-800 tabular-nums leading-tight mt-0.5">
+              {winners.length}
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center bg-indigo-50 text-indigo-600 shrink-0">
+            <i className="fa-solid fa-gift text-sm sm:text-base" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase leading-tight truncate">
+              Premios
+            </div>
+            <div className="text-lg sm:text-xl font-black text-indigo-700 tabular-nums leading-tight mt-0.5">
+              {uniquePrizesWon}
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center bg-emerald-50 text-emerald-600 shrink-0">
+            <i className="fa-solid fa-clock text-sm sm:text-base" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase leading-tight truncate">
+              Último
+            </div>
+            <div className="text-base sm:text-xl font-black text-slate-800 tabular-nums leading-tight mt-0.5">
+              {lastWinnerTime}
+            </div>
+          </div>
+        </div>
+      </div>
+
       {winners.length === 0 ? (
-        <div className="bg-white rounded-3xl p-16 text-center border border-gray-100 shadow-sm flex flex-col items-center">
-          <History className="w-20 h-20 text-gray-200 mb-6" />
-          <h3 className="text-2xl font-bold text-gray-800 mb-2">Aún no hay ganadores</h3>
-          <p className="text-gray-500 max-w-md">Realiza tu primer sorteo en la pestaña "Sorteo en Vivo" para ver los resultados aquí.</p>
+        <div className="bg-white rounded-2xl sm:rounded-3xl p-8 sm:p-14 text-center border border-slate-200/80 shadow-xs flex flex-col items-center">
+          <div className="w-16 h-16 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center mb-4">
+            <i className="fa-solid fa-file-signature text-2xl" aria-hidden="true" />
+          </div>
+          <h3 className="text-lg sm:text-2xl font-extrabold text-gray-800 mb-1.5">
+            Listo para el sorteo en vivo
+          </h3>
+          <p className="text-xs sm:text-sm text-gray-500 max-w-md">
+            Cuando realices el sorteo en la pestaña "Sorteo en Vivo", cada ganador aparecerá aquí con su semilla criptográfica, certificado PDF y acta oficial.
+          </p>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        <div className="bg-white rounded-2xl shadow-xs border border-slate-200/80 overflow-hidden">
           {/* Search and Page Size Header */}
-          <div className="p-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gray-50/50">
+          <div className="p-3 sm:p-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-gray-50/50">
             <div className="relative flex-1 max-w-md">
               <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
@@ -326,10 +393,11 @@ export default function HistoryView({
                   setCurrentPage(1);
                 }}
                 placeholder="Buscar ganador por nombre, premio o semilla..."
-                className="w-full pl-10 pr-8 py-2 rounded-xl border border-gray-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                className="w-full pl-10 pr-8 py-2 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
               />
               {searchQuery && (
                 <button
+                  type="button"
                   onClick={() => {
                     setSearchQuery('');
                     setCurrentPage(1);
@@ -342,7 +410,7 @@ export default function HistoryView({
               )}
             </div>
 
-            <div className="flex items-center gap-3 text-xs text-gray-500">
+            <div className="flex items-center justify-between sm:justify-end gap-3 text-xs text-gray-500">
               <span>
                 Total: <strong className="text-gray-800">{indexedFilteredWinners.length}</strong>{' '}
                 {indexedFilteredWinners.length === 1 ? 'ganador' : 'ganadores'}
@@ -355,7 +423,7 @@ export default function HistoryView({
                     setItemsPerPage(Number(e.target.value));
                     setCurrentPage(1);
                   }}
-                  className="px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white font-semibold text-gray-700 focus:outline-none cursor-pointer"
+                  className="px-2 py-1.5 rounded-lg border border-gray-200 bg-white font-semibold text-gray-700 focus:outline-none cursor-pointer"
                 >
                   <option value={10}>10 / pág.</option>
                   <option value={25}>25 / pág.</option>
@@ -366,7 +434,85 @@ export default function HistoryView({
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Mobile Winner Cards View (< md) */}
+          <div className="md:hidden divide-y divide-slate-100">
+            {paginatedWinners.length === 0 ? (
+              <div className="py-10 px-4 text-center text-xs text-gray-500">
+                No se encontraron ganadores que coincidan con "{searchQuery}".
+              </div>
+            ) : (
+              paginatedWinners.map(({ winner: w, originalIndex }) => {
+                const rawP = getUnencryptedParticipant(w);
+                const winnerName = getParticipantName(rawP);
+                const extraCols = tableColumns.filter((c) => c !== 'Participante').slice(0, 3);
+                return (
+                  <article key={`m-${w.seedUsed}-${originalIndex}`} className="p-3.5 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[11px] font-mono font-bold text-slate-400">
+                            #{originalIndex + 1}
+                          </span>
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-bold text-[11px]">
+                            <i className="fa-solid fa-gift text-[10px]" aria-hidden="true" />
+                            {w.prize.name}
+                          </span>
+                        </div>
+                        <p className="font-extrabold text-sm text-slate-900 mt-1 truncate">
+                          {winnerName}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => exportCertificate(w)}
+                          className="min-h-8 px-2.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                          title="Descargar Certificado PDF"
+                        >
+                          <i className="fa-solid fa-award" aria-hidden="true" />
+                          <span>PDF</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedWinnerIndex(originalIndex)}
+                          className="min-h-8 min-w-8 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 inline-flex items-center justify-center cursor-pointer"
+                          title="Quitar / Anular ganador"
+                        >
+                          <i className="fa-solid fa-user-minus text-xs" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {extraCols.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600">
+                        {extraCols.map((col) => {
+                          const isSensitive = config.sensitiveColumns.includes(col);
+                          const val = rawP[col] !== undefined ? rawP[col] : w.participant[col];
+                          const maskedVal = w.participant[`_masked_${col}`];
+                          const display = getDisplayData(val, isSensitive, maskedVal);
+                          if (display === '-') return null;
+                          return (
+                            <span key={col}>
+                              <strong className="text-slate-400">{col}:</strong> {display}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono pt-1 border-t border-slate-50">
+                      <span>{new Date(w.date).toLocaleTimeString('es-PE')}</span>
+                      <span>Semilla: {w.seedUsed}</span>
+                    </div>
+                  </article>
+                );
+              })
+            )}
+          </div>
+
+          {/* Desktop / Tablet Table View (md+) */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead className="bg-gray-50 text-gray-500 uppercase text-xs">
                 <tr>
@@ -390,11 +536,11 @@ export default function HistoryView({
                   paginatedWinners.map(({ winner: w, originalIndex }) => {
                     const rawP = getUnencryptedParticipant(w);
                     return (
-                      <tr key={`${w.seedUsed}-${originalIndex}`} className="hover:bg-gray-50/80 transition-colors">
+                      <tr key={`${w.seedUsed}-${originalIndex}`} className="hover:bg-gray-50/80">
                         <td className="py-3.5 px-6 font-medium text-gray-400 tabular-nums">{originalIndex + 1}</td>
                         <td className="py-3.5 px-6">
                           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 text-slate-800 font-medium text-xs">
-                            <Gift className="w-3.5 h-3.5 text-indigo-600" />
+                            <i className="fa-solid fa-gift text-indigo-600 text-[11px]" aria-hidden="true" />
                             <span>{w.prize.name}</span>
                           </div>
                         </td>
@@ -415,18 +561,20 @@ export default function HistoryView({
                         <td className="py-3.5 px-6 text-center">
                           <div className="inline-flex items-center gap-1.5 justify-center">
                             <button
+                              type="button"
                               onClick={() => exportCertificate(w)}
-                              className="p-1.5 rounded-lg hover:bg-indigo-50 text-indigo-600 transition-colors inline-flex items-center justify-center cursor-pointer"
+                              className="p-1.5 rounded-lg hover:bg-indigo-50 text-indigo-600 inline-flex items-center justify-center cursor-pointer"
                               title="Descargar Certificado individual en PDF"
                             >
-                              <Award className="w-4 h-4" />
+                              <i className="fa-solid fa-award text-base" aria-hidden="true" />
                             </button>
                             <button
+                              type="button"
                               onClick={() => setSelectedWinnerIndex(originalIndex)}
-                              className="p-1.5 rounded-lg hover:bg-red-50 text-red-500 hover:text-red-700 transition-colors inline-flex items-center justify-center cursor-pointer"
+                              className="p-1.5 rounded-lg hover:bg-red-50 text-red-500 hover:text-red-700 inline-flex items-center justify-center cursor-pointer"
                               title="Quitar / Anular este ganador"
                             >
-                              <UserMinus className="w-4 h-4" />
+                              <i className="fa-solid fa-user-minus text-sm" aria-hidden="true" />
                             </button>
                           </div>
                         </td>

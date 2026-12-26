@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { db, generateVerificationCode } from './db.ts';
 import {
   AuthenticatedRequest,
+  AuthUserContext,
   checkLoginRateLimit,
   clearLoginFailures,
   clearSessionCookie,
@@ -58,7 +59,8 @@ interface TicketRow {
 function safeParseJson<T>(raw: string | null | undefined, fallback: T): T {
   if (!raw) return fallback;
   try {
-    return JSON.parse(raw) as T;
+    const parsed = JSON.parse(raw);
+    return parsed === null ? fallback : (parsed as T);
   } catch {
     return fallback;
   }
@@ -86,14 +88,47 @@ function getSessionTickets(sessionId: string) {
   return rows.map(ticketRowToDto);
 }
 
-function rowToSession(row: RaffleSessionRow) {
-  const tickets = getSessionTickets(row.id);
+function findNextFreeInRange(usedSet: Set<number>, start: number, end: number | null): number | null {
+  let cursor = Math.max(1, start);
+  while (usedSet.has(cursor)) {
+    cursor++;
+    if (end !== null && cursor > end) {
+      return null;
+    }
+  }
+  if (end !== null && cursor > end) return null;
+  return cursor;
+}
+
+function rowToSession(row: RaffleSessionRow, authUser?: AuthUserContext) {
+  const allTickets = getSessionTickets(row.id);
   const ticketConfig = safeParseJson<Record<string, any> | null>(row.ticket_config_json, null);
 
-  // Keep nextNumber synced with relational tickets max
-  const maxNum = tickets.reduce((m, t) => Math.max(m, t.ticketNumber), 0);
+  const isOperator = authUser?.role === 'operator';
+  const rangeStart = authUser?.ticketRangeStart ?? null;
+  const rangeEnd = authUser?.ticketRangeEnd ?? null;
+
+  // Operators only see tickets they created themselves (or within their assigned range)
+  const visibleTickets = isOperator
+    ? allTickets.filter((t) => {
+        const isOwn = t.createdBy && t.createdBy.toLowerCase() === authUser.email.toLowerCase();
+        const inRange =
+          rangeStart !== null &&
+          t.ticketNumber >= rangeStart &&
+          (rangeEnd === null || t.ticketNumber <= rangeEnd);
+        return Boolean(isOwn || inRange);
+      })
+    : allTickets;
+
   if (ticketConfig && typeof ticketConfig === 'object') {
-    ticketConfig.nextNumber = Math.max(Number(ticketConfig.nextNumber) || 1, maxNum + 1);
+    if (rangeStart !== null) {
+      const usedSet = new Set(allTickets.map((t) => t.ticketNumber));
+      const nextInRange = findNextFreeInRange(usedSet, rangeStart, rangeEnd);
+      ticketConfig.nextNumber = nextInRange ?? (rangeEnd ?? rangeStart);
+    } else {
+      const maxNum = allTickets.reduce((m, t) => Math.max(m, t.ticketNumber), 0);
+      ticketConfig.nextNumber = Math.max(Number(ticketConfig.nextNumber) || 1, maxNum + 1);
+    }
   }
 
   return {
@@ -102,7 +137,7 @@ function rowToSession(row: RaffleSessionRow) {
     name: row.name,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-    participants: safeParseJson(row.participants_json, []),
+    participants: isOperator ? [] : safeParseJson(row.participants_json, []),
     columns: safeParseJson(row.columns_json, []),
     prizes: safeParseJson(row.prizes_json, []),
     winners: safeParseJson(row.winners_json, []),
@@ -112,7 +147,7 @@ function rowToSession(row: RaffleSessionRow) {
       seed: '',
       winningAttempt: 1,
     }),
-    tickets,
+    tickets: visibleTickets,
     ticketConfig,
   };
 }
@@ -303,6 +338,8 @@ export function createApiRouter(): Router {
         tenantId: verified.tenantId,
         activeTenantId: verified.tenantId,
         tenantName: tenantRow?.name || 'Vida C Plus',
+        ticketRangeStart: verified.ticketRangeStart,
+        ticketRangeEnd: verified.ticketRangeEnd,
       },
     });
   });
@@ -345,7 +382,7 @@ export function createApiRouter(): Router {
       .prepare('SELECT * FROM raffle_sessions WHERE tenant_id = ? ORDER BY updated_at DESC')
       .all(tenantId) as unknown as RaffleSessionRow[];
 
-    const sessions = rows.map(rowToSession);
+    const sessions = rows.map((row) => rowToSession(row, req.authUser));
     const activeSessionId = getTenantSetting<string | null>(tenantId, 'active_session_id', null);
     const customization = getTenantSetting(tenantId, 'customization', null);
 
@@ -548,16 +585,57 @@ export function createApiRouter(): Router {
       const padding = Number(ticketConfig.numberPadding) || 4;
       const prefix = typeof ticketConfig.numberPrefix === 'string' ? ticketConfig.numberPrefix : '№ ';
 
-      const maxRow = db
-        .prepare('SELECT COALESCE(MAX(ticket_number), 0) as maxNum FROM tickets WHERE session_id = ?')
-        .get(sessionId) as { maxNum: number };
+      const existingNums = (
+        db
+          .prepare('SELECT ticket_number FROM tickets WHERE session_id = ?')
+          .all(sessionId) as unknown as { ticket_number: number }[]
+      ).map((r) => r.ticket_number);
+      const usedSet = new Set(existingNums);
+      const maxNum = existingNums.reduce((m, n) => Math.max(m, n), 0);
 
-      let assignedNumber = Math.max(maxRow.maxNum + 1, Number(ticketConfig.nextNumber) || 1);
-      if (requestedNumber && requestedNumber > 0) {
-        const collision = db
-          .prepare('SELECT id FROM tickets WHERE session_id = ? AND ticket_number = ?')
-          .get(sessionId, requestedNumber);
-        if (!collision) {
+      const rangeStart = req.authUser?.ticketRangeStart ?? null;
+      const rangeEnd = req.authUser?.ticketRangeEnd ?? null;
+
+      let assignedNumber: number;
+
+      if (rangeStart !== null) {
+        if (requestedNumber && requestedNumber > 0) {
+          if (requestedNumber < rangeStart || (rangeEnd !== null && requestedNumber > rangeEnd)) {
+            db.exec('ROLLBACK');
+            const rangeText =
+              rangeEnd !== null
+                ? `${String(rangeStart).padStart(padding, '0')} al ${String(rangeEnd).padStart(padding, '0')}`
+                : `desde ${String(rangeStart).padStart(padding, '0')}`;
+            res.status(400).json({ error: `Solo puedes emitir boletos dentro de tu rango asignado (${rangeText}).` });
+            return;
+          }
+          if (!usedSet.has(requestedNumber)) {
+            assignedNumber = requestedNumber;
+          } else {
+            const nextFree = findNextFreeInRange(usedSet, rangeStart, rangeEnd);
+            if (nextFree === null) {
+              db.exec('ROLLBACK');
+              res.status(409).json({
+                error: `Ya completaste todos los boletos de tu rango asignado (${String(rangeStart).padStart(padding, '0')} - ${String(rangeEnd).padStart(padding, '0')}).`,
+              });
+              return;
+            }
+            assignedNumber = nextFree;
+          }
+        } else {
+          const nextFree = findNextFreeInRange(usedSet, rangeStart, rangeEnd);
+          if (nextFree === null) {
+            db.exec('ROLLBACK');
+            res.status(409).json({
+              error: `Ya completaste todos los boletos de tu rango asignado (${String(rangeStart).padStart(padding, '0')} - ${String(rangeEnd).padStart(padding, '0')}).`,
+            });
+            return;
+          }
+          assignedNumber = nextFree;
+        }
+      } else {
+        assignedNumber = Math.max(maxNum + 1, Number(ticketConfig.nextNumber) || 1);
+        if (requestedNumber && requestedNumber > 0 && !usedSet.has(requestedNumber)) {
           assignedNumber = requestedNumber;
         }
       }
@@ -587,6 +665,8 @@ export function createApiRouter(): Router {
         now
       );
 
+      usedSet.add(assignedNumber);
+
       // Atomically sync participant + columns + nextNumber in raffle_sessions
       const participants = safeParseJson<any[]>(session.participants_json, []);
       const columns = safeParseJson<string[]>(session.columns_json, []);
@@ -600,8 +680,10 @@ export function createApiRouter(): Router {
         if (!columns.includes(col)) columns.push(col);
       }
 
-      const nextNumber = Math.max(assignedNumber + 1, maxRow.maxNum + 1);
-      ticketConfig.nextNumber = nextNumber;
+      const globalNext = Math.max(assignedNumber + 1, maxNum + 1);
+      if (rangeStart === null) {
+        ticketConfig.nextNumber = globalNext;
+      }
 
       db.prepare(
         `UPDATE raffle_sessions
@@ -618,11 +700,18 @@ export function createApiRouter(): Router {
 
       db.exec('COMMIT');
 
+      const userNextNumber =
+        rangeStart !== null
+          ? findNextFreeInRange(usedSet, assignedNumber + 1, rangeEnd) ??
+            findNextFreeInRange(usedSet, rangeStart, rangeEnd) ??
+            (rangeEnd ?? assignedNumber)
+          : globalNext;
+
       const created = db.prepare('SELECT * FROM tickets WHERE id = ?').get(id) as unknown as TicketRow;
       res.status(201).json({
         ticket: ticketRowToDto(created),
         participant: newParticipant,
-        nextNumber,
+        nextNumber: userNextNumber,
       });
     } catch (err) {
       db.exec('ROLLBACK');
@@ -663,7 +752,13 @@ export function createApiRouter(): Router {
         .all(sessionId) as unknown as { ticket_number: number }[];
       const usedNumbers = new Set(existingRows.map((r) => r.ticket_number));
       let maxNum = existingRows.reduce((m, r) => Math.max(m, r.ticket_number), 0);
-      let cursor = Math.max(maxNum + 1, Number(ticketConfig.nextNumber) || 1);
+
+      const rangeStart = req.authUser?.ticketRangeStart ?? null;
+      const rangeEnd = req.authUser?.ticketRangeEnd ?? null;
+      let cursor =
+        rangeStart !== null
+          ? rangeStart
+          : Math.max(maxNum + 1, Number(ticketConfig.nextNumber) || 1);
 
       const insertStmt = db.prepare(
         `INSERT INTO tickets (
@@ -685,6 +780,10 @@ export function createApiRouter(): Router {
         let ticketNumber: number;
         const requested = Number(item.ticketNumber) || 0;
         if (requested > 0) {
+          if (rangeStart !== null && (requested < rangeStart || (rangeEnd !== null && requested > rangeEnd))) {
+            skippedDuplicates++;
+            continue;
+          }
           if (usedNumbers.has(requested)) {
             skippedDuplicates++;
             continue;
@@ -692,6 +791,10 @@ export function createApiRouter(): Router {
           ticketNumber = requested;
         } else {
           while (usedNumbers.has(cursor)) cursor++;
+          if (rangeStart !== null && rangeEnd !== null && cursor > rangeEnd) {
+            skippedDuplicates++;
+            continue;
+          }
           ticketNumber = cursor++;
         }
 
@@ -792,6 +895,17 @@ export function createApiRouter(): Router {
         return;
       }
 
+      if (req.userRole === 'operator') {
+        const owned = db
+          .prepare('SELECT created_by FROM tickets WHERE id = ? AND session_id = ? AND tenant_id = ?')
+          .get(ticketId, sessionId, tenantId) as { created_by: string | null } | undefined;
+        if (!owned || (owned.created_by || '').toLowerCase() !== (req.userEmail || '').toLowerCase()) {
+          db.exec('ROLLBACK');
+          res.status(403).json({ error: 'Solo puedes modificar boletos emitidos por ti.' });
+          return;
+        }
+      }
+
       db.prepare('UPDATE tickets SET status = ? WHERE id = ? AND session_id = ? AND tenant_id = ?').run(
         status,
         ticketId,
@@ -834,6 +948,17 @@ export function createApiRouter(): Router {
         db.exec('ROLLBACK');
         res.status(404).json({ error: 'Sesión no encontrada.' });
         return;
+      }
+
+      if (req.userRole === 'operator') {
+        const owned = db
+          .prepare('SELECT created_by FROM tickets WHERE id = ? AND session_id = ? AND tenant_id = ?')
+          .get(ticketId, sessionId, tenantId) as { created_by: string | null } | undefined;
+        if (!owned || (owned.created_by || '').toLowerCase() !== (req.userEmail || '').toLowerCase()) {
+          db.exec('ROLLBACK');
+          res.status(403).json({ error: 'Solo puedes eliminar boletos emitidos por ti.' });
+          return;
+        }
       }
 
       db.prepare('DELETE FROM tickets WHERE id = ? AND session_id = ? AND tenant_id = ?').run(
@@ -924,7 +1049,8 @@ export function createApiRouter(): Router {
   router.get('/admin/users', requireAuth, requireRole('superadmin', 'admin'), (req: AuthenticatedRequest, res) => {
     const rows = db
       .prepare(
-        `SELECT u.id, u.email, u.name, u.role, u.tenant_id, u.active, u.created_at, t.name as tenant_name
+        `SELECT u.id, u.email, u.name, u.role, u.tenant_id, u.active,
+                u.ticket_range_start, u.ticket_range_end, u.created_at, t.name as tenant_name
          FROM users u
          LEFT JOIN tenants t ON t.id = u.tenant_id
          WHERE u.tenant_id = ?
@@ -944,7 +1070,6 @@ export function createApiRouter(): Router {
         ? req.body.role
         : 'operator';
 
-    // Only superadmin can create admin/superadmin users; tenant admins can create operators or admins for their own tenant
     const role: UserRole =
       req.userRole === 'superadmin'
         ? requestedRole
@@ -956,6 +1081,24 @@ export function createApiRouter(): Router {
       req.userRole === 'superadmin' && typeof req.body?.tenantId === 'string' && req.body.tenantId.trim()
         ? req.body.tenantId.trim()
         : req.tenantId!;
+
+    const rawStart = req.body?.ticketRangeStart;
+    const rawEnd = req.body?.ticketRangeEnd;
+    const ticketRangeStart = rawStart !== '' && rawStart !== null && rawStart !== undefined ? Number(rawStart) : null;
+    const ticketRangeEnd = rawEnd !== '' && rawEnd !== null && rawEnd !== undefined ? Number(rawEnd) : null;
+
+    if (ticketRangeStart !== null && (!Number.isInteger(ticketRangeStart) || ticketRangeStart < 1)) {
+      res.status(400).json({ error: 'El número inicial del rango debe ser un entero mayor o igual a 1.' });
+      return;
+    }
+    if (ticketRangeEnd !== null && (!Number.isInteger(ticketRangeEnd) || ticketRangeEnd < 1)) {
+      res.status(400).json({ error: 'El número final del rango debe ser un entero mayor o igual a 1.' });
+      return;
+    }
+    if (ticketRangeStart !== null && ticketRangeEnd !== null && ticketRangeEnd < ticketRangeStart) {
+      res.status(400).json({ error: 'El número final del rango no puede ser menor que el inicial.' });
+      return;
+    }
 
     if (!email || !email.includes('@')) {
       res.status(400).json({ error: 'Correo electrónico inválido.' });
@@ -974,12 +1117,14 @@ export function createApiRouter(): Router {
 
     const now = new Date().toISOString();
     db.prepare(
-      `INSERT INTO users (email, password_hash, tenant_id, role, name, active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, 1, ?, ?)`
-    ).run(email, hashPassword(password), targetTenantId, role, name, now, now);
+      `INSERT INTO users (email, password_hash, tenant_id, role, name, active, ticket_range_start, ticket_range_end, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`
+    ).run(email, hashPassword(password), targetTenantId, role, name, ticketRangeStart, ticketRangeEnd, now, now);
 
     const created = db
-      .prepare('SELECT id, email, name, role, tenant_id, active, created_at FROM users WHERE email = ?')
+      .prepare(
+        'SELECT id, email, name, role, tenant_id, active, ticket_range_start, ticket_range_end, created_at FROM users WHERE email = ?'
+      )
       .get(email);
 
     res.status(201).json({ user: created });
@@ -988,8 +1133,19 @@ export function createApiRouter(): Router {
   router.patch('/admin/users/:id', requireAuth, requireRole('superadmin', 'admin'), (req: AuthenticatedRequest, res) => {
     const userId = Number(req.params.id);
     const target = db
-      .prepare('SELECT id, email, role, tenant_id, active, name FROM users WHERE id = ?')
-      .get(userId) as { id: number; email: string; role: UserRole; tenant_id: string; active: number; name: string } | undefined;
+      .prepare('SELECT id, email, role, tenant_id, active, name, ticket_range_start, ticket_range_end FROM users WHERE id = ?')
+      .get(userId) as
+      | {
+          id: number;
+          email: string;
+          role: UserRole;
+          tenant_id: string;
+          active: number;
+          name: string;
+          ticket_range_start: number | null;
+          ticket_range_end: number | null;
+        }
+      | undefined;
 
     if (!target || (req.userRole !== 'superadmin' && target.tenant_id !== req.tenantId)) {
       res.status(404).json({ error: 'Usuario no encontrado.' });
@@ -1007,11 +1163,42 @@ export function createApiRouter(): Router {
         ? req.body.role
         : target.role;
 
+    const ticketRangeStart =
+      req.body?.ticketRangeStart !== undefined
+        ? req.body.ticketRangeStart === '' || req.body.ticketRangeStart === null
+          ? null
+          : Number(req.body.ticketRangeStart)
+        : target.ticket_range_start;
+
+    const ticketRangeEnd =
+      req.body?.ticketRangeEnd !== undefined
+        ? req.body.ticketRangeEnd === '' || req.body.ticketRangeEnd === null
+          ? null
+          : Number(req.body.ticketRangeEnd)
+        : target.ticket_range_end;
+
+    if (ticketRangeStart !== null && (!Number.isInteger(ticketRangeStart) || ticketRangeStart < 1)) {
+      res.status(400).json({ error: 'El número inicial del rango debe ser un entero mayor o igual a 1.' });
+      return;
+    }
+    if (ticketRangeEnd !== null && (!Number.isInteger(ticketRangeEnd) || ticketRangeEnd < 1)) {
+      res.status(400).json({ error: 'El número final del rango debe ser un entero mayor o igual a 1.' });
+      return;
+    }
+    if (ticketRangeStart !== null && ticketRangeEnd !== null && ticketRangeEnd < ticketRangeStart) {
+      res.status(400).json({ error: 'El número final del rango no puede ser menor que el inicial.' });
+      return;
+    }
+
     const now = new Date().toISOString();
-    db.prepare('UPDATE users SET active = ?, name = ?, role = ?, updated_at = ? WHERE id = ?').run(
+    db.prepare(
+      'UPDATE users SET active = ?, name = ?, role = ?, ticket_range_start = ?, ticket_range_end = ?, updated_at = ? WHERE id = ?'
+    ).run(
       active,
       name,
       target.role === 'superadmin' ? 'superadmin' : role,
+      ticketRangeStart,
+      ticketRangeEnd,
       now,
       userId
     );

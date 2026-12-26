@@ -155,6 +155,12 @@ function runMigrations(): void {
   if (!tableHasColumn('users', 'active')) {
     db.exec(`ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1`);
   }
+  if (!tableHasColumn('users', 'ticket_range_start')) {
+    db.exec(`ALTER TABLE users ADD COLUMN ticket_range_start INTEGER`);
+  }
+  if (!tableHasColumn('users', 'ticket_range_end')) {
+    db.exec(`ALTER TABLE users ADD COLUMN ticket_range_end INTEGER`);
+  }
 
   // 3. Migrate legacy auth_sessions active_tenant_id
   if (!tableHasColumn('auth_sessions', 'active_tenant_id')) {
