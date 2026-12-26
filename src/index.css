@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Baloo 2', 'Baloo', cursive, system-ui, -apple-system, sans-serif;
+  --default-font-family: 'Baloo 2', 'Baloo', cursive, system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  font-family: 'Baloo 2', 'Baloo', cursive, system-ui, -apple-system, sans-serif;
+}
+
+body {
+  font-family: 'Baloo 2', 'Baloo', cursive, system-ui, -apple-system, sans-serif;
+}
