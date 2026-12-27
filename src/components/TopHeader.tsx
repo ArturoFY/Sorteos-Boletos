@@ -173,17 +173,14 @@ export default function TopHeader({
             }}
             className={`min-h-10 min-w-10 sm:px-3.5 flex items-center justify-center gap-1.5 rounded-2xl text-xs font-bold cursor-pointer ${
               currentTab === 'settings'
-                ? 'text-white'
+                ? ''
                 : 'text-[#6B5D54] hover:text-[var(--text-main)] hover:bg-[#FAF6F3]'
             }`}
-            style={
-              currentTab === 'settings'
-                ? {
-                    backgroundColor: 'var(--color-primary)',
-                    boxShadow: '0 6px 14px -4px var(--color-primary-shadow)',
-                  }
-                : undefined
-            }
+            style={{
+              backgroundColor: currentTab === 'settings' ? 'var(--color-primary)' : 'transparent',
+              color: currentTab === 'settings' ? 'var(--color-on-primary)' : undefined,
+              boxShadow: currentTab === 'settings' ? '0 6px 14px -4px var(--color-primary-shadow)' : 'none',
+            }}
             aria-label="Configuración protegida"
             title="Configuración"
           >

@@ -43,19 +43,18 @@ export default function MobileBottomNav({
             <button
               key={item.id}
               type="button"
-              onClick={() => setCurrentTab(item.id)}
+              onClick={() => {
+                if (!active) {
+                  setCurrentTab(item.id);
+                }
+              }}
               aria-current={active ? 'page' : undefined}
-              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-2xl text-[10px] font-bold relative cursor-pointer ${
-                active ? 'text-white' : 'text-[#7C6E65] hover:text-[var(--text-main)]'
-              }`}
-              style={
-                active
-                  ? {
-                      backgroundColor: 'var(--color-primary)',
-                      boxShadow: '0 4px 12px -2px var(--color-primary-shadow)',
-                    }
-                  : undefined
-              }
+              className="min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-2xl text-[10px] font-bold relative cursor-pointer select-none"
+              style={{
+                backgroundColor: active ? 'var(--color-primary)' : 'transparent',
+                color: active ? 'var(--color-on-primary)' : '#7C6E65',
+                boxShadow: active ? '0 4px 12px -2px var(--color-primary-shadow)' : 'none',
+              }}
             >
               <div className="relative">
                 <i className={`${item.faIcon} text-sm`} aria-hidden="true" />

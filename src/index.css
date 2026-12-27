@@ -10,6 +10,7 @@
 :root {
   /* Dynamic Theme Variables (updated live from Configuración) */
   --color-primary: #F26522;
+  --color-on-primary: #FFFFFF;
   --color-secondary: #FFD6B8;
   --bg-main: #FDF8F5;
   --text-main: #2D241E;
@@ -39,7 +40,7 @@
   font-family: var(--font-display);
   color: var(--text-main);
   background-color: var(--bg-main);
-  -webkit-tap-highlight-color: var(--color-primary-soft);
+  -webkit-tap-highlight-color: transparent;
 }
 
 @media (pointer: coarse) {
@@ -120,7 +121,7 @@ p, li {
 
 .clay-btn-primary {
   background-color: var(--color-primary);
-  color: #FFFFFF;
+  color: var(--color-on-primary);
   border-radius: 14px;
   font-weight: 700;
   box-shadow: 0 6px 16px -4px var(--color-primary-shadow);

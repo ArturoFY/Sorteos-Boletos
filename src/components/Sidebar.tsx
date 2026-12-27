@@ -240,17 +240,14 @@ export default function Sidebar({
                 title={isCollapsed ? tab.label : undefined}
                 className={`w-full min-h-11 group flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-sm relative cursor-pointer ${
                   isActive 
-                    ? 'text-white font-bold' 
+                    ? 'font-bold' 
                     : 'text-[#6B5D54] hover:text-[var(--text-main)] hover:bg-[var(--color-primary-soft)] font-semibold'
                 } ${isCollapsed ? 'justify-center px-2' : 'justify-between'}`}
-                style={
-                  isActive
-                    ? {
-                        backgroundColor: 'var(--color-primary)',
-                        boxShadow: '0 6px 16px -4px var(--color-primary-shadow)',
-                      }
-                    : undefined
-                }
+                style={{
+                  backgroundColor: isActive ? 'var(--color-primary)' : 'transparent',
+                  color: isActive ? 'var(--color-on-primary)' : undefined,
+                  boxShadow: isActive ? '0 6px 16px -4px var(--color-primary-shadow)' : 'none',
+                }}
               >
                 <div className={`flex items-center gap-3 min-w-0 ${isCollapsed ? 'justify-center' : ''}`}>
                   <div className="relative shrink-0 w-5 text-center">

@@ -157,6 +157,15 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
   const syncTimerRef = useRef<number | null>(null);
   const customizationTimerRef = useRef<number | null>(null);
   const skipNextSessionSyncRef = useRef<boolean>(false);
+  const mainContentRef = useRef<HTMLElement | null>(null);
+
+  const handleSelectTab = useCallback((nextTab: string) => {
+    setIsMobileOpen(false);
+    React.startTransition(() => {
+      setCurrentTab((prev) => (prev === nextTab ? prev : nextTab));
+    });
+    mainContentRef.current?.scrollTo({ top: 0 });
+  }, []);
 
   const navigatePath = useCallback((nextPath: string) => {
     window.history.pushState({}, '', nextPath);
@@ -380,10 +389,11 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
     };
   }, [isAuthenticated, isDataLoaded, userRole, customization]);
 
-  // 4b. Sync dynamic CSS variables to :root in real time
+  // 4b. Sync dynamic CSS variables to :root in real time (including auto-contrast --color-on-primary)
   useEffect(() => {
     const root = document.documentElement;
-    root.style.setProperty('--color-primary', customization.primaryColor || '#F26522');
+    const primary = customization.primaryColor || '#F26522';
+    root.style.setProperty('--color-primary', primary);
     root.style.setProperty('--color-secondary', customization.secondaryColor || '#FFD6B8');
     root.style.setProperty('--bg-main', customization.backgroundColor || '#FDF8F5');
     root.style.setProperty('--text-main', customization.textColor || '#2D241E');
@@ -391,6 +401,24 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
       '--font-display',
       customization.fontFamily || "'Plus Jakarta Sans', 'Baloo 2', 'Nunito', system-ui, sans-serif"
     );
+
+    // Compute accessible contrast color on top of --color-primary (prevents white-on-yellow invisible icons)
+    let onPrimary = '#FFFFFF';
+    const hexMatch = primary.trim().match(/^#?([0-9a-f]{6}|[0-9a-f]{3})$/i);
+    if (hexMatch) {
+      let hex = hexMatch[1];
+      if (hex.length === 3) {
+        hex = hex.split('').map((c) => c + c).join('');
+      }
+      const r = parseInt(hex.slice(0, 2), 16) / 255;
+      const g = parseInt(hex.slice(2, 4), 16) / 255;
+      const b = parseInt(hex.slice(4, 6), 16) / 255;
+      const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      if (luminance > 0.58) {
+        onPrimary = '#2D241E';
+      }
+    }
+    root.style.setProperty('--color-on-primary', onPrimary);
   }, [customization]);
 
   // Participant masking
@@ -822,7 +850,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
 
       <Sidebar
         currentTab={effectiveTab}
-        setCurrentTab={setCurrentTab}
+        setCurrentTab={handleSelectTab}
         onRequestSettingsTab={handleRequestSettings}
         customization={customization}
         userEmail={userEmail}
@@ -844,7 +872,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
       <div className="flex-1 min-w-0 flex flex-col h-dvh overflow-hidden">
         <TopHeader
           currentTab={effectiveTab}
-          setCurrentTab={setCurrentTab}
+          setCurrentTab={handleSelectTab}
           onRequestSettingsTab={handleRequestSettings}
           onToggleSidebar={() => {
             if (window.innerWidth < 1024) {
@@ -867,6 +895,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
         />
 
         <main
+          ref={mainContentRef}
           id="main-content"
           tabIndex={-1}
           className="flex-1 w-full overflow-y-auto px-3 py-4 sm:px-5 sm:py-5 lg:px-7 lg:py-6 pb-24 lg:pb-6 outline-none"
@@ -996,7 +1025,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
 
       <MobileBottomNav
         currentTab={effectiveTab}
-        setCurrentTab={setCurrentTab}
+        setCurrentTab={handleSelectTab}
         customization={customization}
         userRole={userRole}
         stats={{
