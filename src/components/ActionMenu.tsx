@@ -64,8 +64,8 @@ export default function ActionMenu({
         aria-controls={menuId}
         aria-label={ariaLabel}
         onClick={() => setOpen((prev) => !prev)}
-        className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold cursor-pointer ${
-          compact ? 'min-h-9 min-w-9 p-2 text-xs' : 'min-h-10 px-3 py-2 text-xs'
+        className={`clay-btn-neutral inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+          compact ? 'min-h-9 min-w-9 p-2 text-xs' : 'min-h-10 px-3.5 py-2 text-xs'
         }`}
       >
         <MoreHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -76,10 +76,11 @@ export default function ActionMenu({
         <div
           id={menuId}
           role="menu"
-          className={`absolute z-50 mt-1.5 min-w-[200px] rounded-2xl bg-white border border-slate-200 shadow-lg py-1.5 will-change-transform ${
+          className={`absolute z-50 mt-1.5 min-w-[210px] rounded-2xl bg-white border border-[#F0E6DF] py-1.5 will-change-transform ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}
           style={{
+            boxShadow: 'var(--shadow-clay)',
             animation: 'fadeScaleIn 90ms var(--ease-out)',
           }}
         >
@@ -98,10 +99,10 @@ export default function ActionMenu({
                 className={`w-full text-left px-3.5 py-2.5 text-xs font-semibold flex items-center gap-2.5 cursor-pointer disabled:opacity-40 ${
                   item.variant === 'danger'
                     ? 'text-rose-600 hover:bg-rose-50'
-                    : 'text-slate-700 hover:bg-slate-50 hover:text-slate-950'
+                    : 'text-[var(--text-main)] hover:bg-[var(--color-primary-softer)]'
                 }`}
               >
-                {Icon && <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />}
+                {Icon && <Icon className="w-4 h-4 shrink-0 opacity-80" aria-hidden="true" />}
                 <span className="truncate">{item.label}</span>
               </button>
             );

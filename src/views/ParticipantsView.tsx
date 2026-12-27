@@ -427,8 +427,8 @@ export default function ParticipantsView({
     <div className="w-full">
       <div className="flex flex-col md:flex-row md:items-center justify-between mb-5 gap-3">
         <div className="min-w-0">
-          <h2 className="text-xl sm:text-3xl font-extrabold text-gray-800">Participantes</h2>
-          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+          <h2 className="text-xl sm:text-3xl font-extrabold text-[var(--text-main)]">Participantes</h2>
+          <p className="text-xs sm:text-sm text-[#7C6E65] mt-0.5">
             Sube, busca, depura duplicados y gestiona la lista del sorteo.
           </p>
         </div>
@@ -439,8 +439,7 @@ export default function ParticipantsView({
             <button
               type="button"
               onClick={onNextStep}
-              className="min-h-9 sm:min-h-10 flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-white text-xs font-bold shadow-xs cursor-pointer whitespace-nowrap shrink-0"
-              style={{ backgroundColor: customization.primaryColor }}
+              className="clay-btn-primary min-h-9 sm:min-h-10 flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 text-xs cursor-pointer whitespace-nowrap shrink-0"
             >
               <i className="fa-solid fa-gift text-[11px]" aria-hidden="true" />
               <span className="sm:hidden">Premios</span>
@@ -451,9 +450,9 @@ export default function ParticipantsView({
           <button
             type="button"
             onClick={handleAddClick}
-            className="min-h-9 sm:min-h-10 flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold shadow-xs cursor-pointer whitespace-nowrap shrink-0"
+            className="clay-btn-neutral min-h-9 sm:min-h-10 flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
           >
-            <i className="fa-solid fa-user-plus text-[11px] text-indigo-600" aria-hidden="true" />
+            <i className="fa-solid fa-user-plus text-[11px]" style={{ color: 'var(--color-primary)' }} aria-hidden="true" />
             <span className="sm:hidden">Añadir</span>
             <span className="hidden sm:inline">Añadir Manualmente</span>
           </button>
@@ -461,7 +460,7 @@ export default function ParticipantsView({
             <button
               type="button"
               onClick={clearData}
-              className="min-h-9 sm:min-h-10 flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-red-600 bg-red-50 hover:bg-red-100 border border-red-200/80 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-9 sm:min-h-10 flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
             >
               <i className="fa-solid fa-trash-can text-[11px]" aria-hidden="true" />
               <span className="sm:hidden">Limpiar</span>
@@ -621,40 +620,40 @@ export default function ParticipantsView({
       {rawParticipants.length === 0 && !isAdding ? (
         <div 
           {...getRootProps()} 
-          className={`border-2 border-dashed rounded-3xl p-16 text-center cursor-pointer transition-all duration-300 ${
-            isDragActive ? 'bg-opacity-10 scale-[1.02]' : 'bg-white hover:bg-gray-50'
+          className={`clay-card border-2 border-dashed p-12 sm:p-16 text-center cursor-pointer ${
+            isDragActive ? 'scale-[1.01]' : ''
           }`}
           style={{ 
-            borderColor: isDragActive ? customization.primaryColor : '#e2e8f0',
-            backgroundColor: isDragActive ? `${customization.primaryColor}10` : undefined
+            borderColor: isDragActive ? 'var(--color-primary)' : '#E7D8CD',
+            backgroundColor: isDragActive ? 'var(--color-primary-soft)' : '#FFFFFF'
           }}
         >
           <input {...getInputProps()} />
-          <div className="w-24 h-24 mx-auto mb-6 rounded-full flex items-center justify-center bg-gray-50"
-            style={{ color: customization.primaryColor }}
-          >
-            <UploadCloud className="w-12 h-12" />
+          <div className="clay-icon-circle w-20 h-20 mx-auto mb-5">
+            <UploadCloud className="w-10 h-10" />
           </div>
-          <h3 className="text-2xl font-bold text-gray-800 mb-2">
+          <h3 className="text-xl sm:text-2xl font-extrabold text-[var(--text-main)] mb-2">
             {isDragActive ? 'Suelta el archivo aquí...' : 'Sube tu lista de participantes'}
           </h3>
-          <p className="text-gray-500 mb-6 max-w-md mx-auto">
+          <p className="text-[#7C6E65] text-sm mb-6 max-w-md mx-auto">
             Arrastra y suelta un archivo CSV o Excel (.xlsx, .xls) con los datos de los participantes, o haz clic para seleccionar uno.
           </p>
-          <div className="flex justify-center gap-4 text-sm text-gray-400">
-            <span className="flex items-center gap-1"><FileText className="w-4 h-4" /> CSV</span>
-            <span className="flex items-center gap-1"><FileText className="w-4 h-4" /> Excel</span>
+          <div className="flex justify-center gap-3 text-xs font-bold text-[#7C6E65]">
+            <span className="px-3 py-1 rounded-full bg-[#FAF6F3] border border-[#F0E6DF] flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" /> CSV</span>
+            <span className="px-3 py-1 rounded-full bg-[#FAF6F3] border border-[#F0E6DF] flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" /> Excel</span>
           </div>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col h-[72vh]">
+        <div className="clay-card overflow-hidden flex flex-col h-[72vh]">
           {/* Search & Toolbar Header */}
-          <div className="p-4 border-b border-gray-100 flex flex-col lg:flex-row lg:items-center justify-between bg-gray-50 gap-3">
+          <div className="p-4 border-b border-[#F0E6DF] flex flex-col lg:flex-row lg:items-center justify-between bg-[#FAF6F3] gap-3">
             <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-2 text-gray-800 font-bold">
-                <Users className="w-5 h-5" style={{ color: customization.primaryColor }} />
+              <div className="flex items-center gap-2 text-[var(--text-main)] font-extrabold">
+                <span className="clay-icon-circle w-8 h-8">
+                  <Users className="w-4 h-4" />
+                </span>
                 <span>{filteredParticipants.length}</span>
-                <span className="text-gray-500 font-normal text-sm">
+                <span className="text-[#7C6E65] font-semibold text-sm">
                   {filteredParticipants.length !== rawParticipants.length
                     ? `de ${rawParticipants.length} participantes`
                     : 'Participantes'}
@@ -662,8 +661,7 @@ export default function ParticipantsView({
               </div>
               <div 
                 {...getRootProps()} 
-                className="text-xs font-bold px-3 py-1.5 rounded-lg border bg-white cursor-pointer hover:bg-gray-50 transition-colors"
-                style={{ color: customization.primaryColor, borderColor: `${customization.primaryColor}40` }}
+                className="clay-btn-soft text-xs px-3 py-1.5 cursor-pointer"
               >
                 <input {...getInputProps()} />
                 + Cargar otro Excel/CSV
@@ -678,7 +676,7 @@ export default function ParticipantsView({
                   setSearchColumn(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="px-3 py-2 rounded-xl border border-gray-200 bg-white text-xs font-semibold text-gray-700 focus:outline-none"
+                className="clay-input px-3 py-2 bg-white text-xs font-semibold cursor-pointer"
               >
                 <option value="__ALL__">Todas las columnas</option>
                 {activeColumns.map(col => (
@@ -688,7 +686,7 @@ export default function ParticipantsView({
 
               {/* Search Input with clear button */}
               <div className="relative flex-1 sm:w-64">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#A6978D]" />
                 <input 
                   type="text"
                   placeholder="Buscar por nombre, DNI, correo..."
@@ -697,8 +695,7 @@ export default function ParticipantsView({
                     setSearchQuery(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="pl-9 pr-8 py-2 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-opacity-50 text-sm w-full"
-                  style={{ '--tw-ring-color': customization.primaryColor } as React.CSSProperties}
+                  className="clay-input pl-9 pr-8 py-2 bg-white text-sm w-full"
                 />
                 {searchQuery && (
                   <button
@@ -707,7 +704,7 @@ export default function ParticipantsView({
                       setSearchQuery('');
                       setCurrentPage(1);
                     }}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#A6978D] hover:text-[var(--text-main)] cursor-pointer"
                     title="Limpiar búsqueda"
                   >
                     <X className="w-4 h-4" />
@@ -719,37 +716,36 @@ export default function ParticipantsView({
           
           <div className="overflow-auto flex-1 p-0">
             <table className="w-full text-sm text-left">
-              <thead className="text-xs text-gray-500 uppercase bg-gray-50 sticky top-0 shadow-sm z-10">
+              <thead className="text-[11px] text-[#7C6E65] uppercase bg-[#FAF6F3] sticky top-0 border-b border-[#F0E6DF] z-10 font-extrabold tracking-wider">
                 <tr>
-                  <th className="px-6 py-3 font-medium w-16">#</th>
+                  <th className="px-5 py-3.5 w-16">#</th>
                   {activeColumns.map(col => (
-                    <th key={col} className="px-6 py-3 font-medium">{col}</th>
+                    <th key={col} className="px-5 py-3.5">{col}</th>
                   ))}
-                  <th className="px-6 py-3 font-medium text-right w-24">Acciones</th>
+                  <th className="px-5 py-3.5 text-right w-24">Acciones</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="divide-y divide-[#F7F0EA]">
                 {isAdding && (
-                  <tr className="bg-blue-50/50">
-                    <td className="px-6 py-4 text-gray-400 font-medium">Nuevo</td>
+                  <tr style={{ backgroundColor: 'var(--color-primary-softer)' }}>
+                    <td className="px-5 py-3.5 font-bold text-xs" style={{ color: 'var(--color-primary)' }}>Nuevo</td>
                     {activeColumns.map(col => (
-                      <td key={col} className="px-6 py-4">
+                      <td key={col} className="px-5 py-3.5">
                         <input 
                           type="text"
                           value={newData[col] || ''}
                           onChange={(e) => setNewData({ ...newData, [col]: e.target.value })}
-                          className="w-full px-3 py-1.5 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-opacity-50 text-sm"
-                          style={{ '--tw-ring-color': customization.primaryColor } as React.CSSProperties}
+                          className="clay-input w-full px-3 py-1.5 bg-white text-sm"
                           placeholder={col}
                         />
                       </td>
                     ))}
-                    <td className="px-6 py-4 text-right">
+                    <td className="px-5 py-3.5 text-right">
                       <div className="flex items-center justify-end gap-2">
-                        <button onClick={handleSaveNew} className="p-1.5 text-green-600 hover:bg-green-100 rounded-lg transition-colors" title="Guardar">
+                        <button type="button" onClick={handleSaveNew} className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-full cursor-pointer" title="Guardar">
                           <Save className="w-4 h-4" />
                         </button>
-                        <button onClick={() => setIsAdding(false)} className="p-1.5 text-gray-400 hover:bg-gray-200 rounded-lg transition-colors" title="Cancelar">
+                        <button type="button" onClick={() => setIsAdding(false)} className="p-1.5 text-[#A6978D] hover:bg-[#FAF6F3] rounded-full cursor-pointer" title="Cancelar">
                           <X className="w-4 h-4" />
                         </button>
                       </div>
@@ -763,51 +759,64 @@ export default function ParticipantsView({
                   const isDuplicate = duplicateAnalysis.duplicateIds.has(p._id || '');
                   
                   return (
-                    <tr key={p._id || globalIndex} className={`hover:bg-gray-50 ${isDuplicate ? 'bg-amber-50/40' : ''}`}>
-                      <td className="px-6 py-4 text-gray-400 font-mono text-xs">
+                    <tr key={p._id || globalIndex} className={`clay-row-hover ${isDuplicate ? 'bg-amber-50/40' : ''}`}>
+                      <td className="px-5 py-3.5 text-[#A6978D] font-mono text-xs">
                         <div className="flex items-center gap-1.5">
                           <span>{globalIndex}</span>
                           {isDuplicate && (
-                            <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-sans font-bold text-[10px]" title="Participante duplicado">
+                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-sans font-bold text-[10px]" title="Participante duplicado">
                               Dup
                             </span>
                           )}
                         </div>
                       </td>
-                      {activeColumns.map(col => (
-                        <td key={col} className="px-6 py-4 text-gray-700 max-w-[220px]">
-                          {isEditing ? (
-                            <input 
-                              type="text"
-                              value={editData[col] || ''}
-                              onChange={(e) => setEditData({ ...editData, [col]: e.target.value })}
-                              className="w-full px-2 py-1 rounded border border-gray-300 focus:outline-none focus:ring-2 focus:ring-opacity-50 text-sm"
-                              style={{ '--tw-ring-color': customization.primaryColor } as React.CSSProperties}
-                            />
-                          ) : (
-                            <div className="truncate" title={String(p[col] || '')}>
-                              {String(
-                                p[col] !== undefined && String(p[col]).trim() !== ''
-                                  ? p[col]
-                                  : (col.toLowerCase().includes('nombre') ? getParticipantName(p) : '-')
-                              )}
-                            </div>
-                          )}
-                        </td>
-                      ))}
-                      <td className="px-6 py-4 text-right">
+                      {activeColumns.map(col => {
+                        const cellText = String(
+                          p[col] !== undefined && String(p[col]).trim() !== ''
+                            ? p[col]
+                            : (col.toLowerCase().includes('nombre') ? getParticipantName(p) : '-')
+                        );
+                        const isWhatsAppSent = cellText.toLowerCase().includes('whatsapp');
+                        const isEmittedStatus = col.toLowerCase() === 'estado' && cellText.toLowerCase() === 'emitido';
+                        return (
+                          <td key={col} className="px-5 py-3.5 text-[var(--text-main)] max-w-[220px]">
+                            {isEditing ? (
+                              <input 
+                                type="text"
+                                value={editData[col] || ''}
+                                onChange={(e) => setEditData({ ...editData, [col]: e.target.value })}
+                                className="clay-input w-full px-2.5 py-1 bg-white text-sm"
+                              />
+                            ) : isWhatsAppSent ? (
+                              <span className="clay-badge-mint inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 whitespace-nowrap">
+                                <i className="fa-brands fa-whatsapp text-xs text-[#25D366]" aria-hidden="true" />
+                                {cellText}
+                              </span>
+                            ) : isEmittedStatus ? (
+                              <span className="clay-badge-primary inline-flex items-center text-[11px] px-2.5 py-0.5 whitespace-nowrap">
+                                {cellText}
+                              </span>
+                            ) : (
+                              <div className="truncate font-medium" title={cellText}>
+                                {cellText}
+                              </div>
+                            )}
+                          </td>
+                        );
+                      })}
+                      <td className="px-5 py-3.5 text-right">
                         {isEditing ? (
                           <div className="flex items-center justify-end gap-2">
-                            <button onClick={handleSaveEdit} className="p-1.5 text-green-600 hover:bg-green-100 rounded-lg transition-colors" title="Guardar">
+                            <button type="button" onClick={handleSaveEdit} className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-full cursor-pointer" title="Guardar">
                               <Save className="w-4 h-4" />
                             </button>
-                            <button onClick={() => setEditingId(null)} className="p-1.5 text-gray-400 hover:bg-gray-200 rounded-lg transition-colors" title="Cancelar">
+                            <button type="button" onClick={() => setEditingId(null)} className="p-1.5 text-[#A6978D] hover:bg-[#FAF6F3] rounded-full cursor-pointer" title="Cancelar">
                               <X className="w-4 h-4" />
                             </button>
                           </div>
                         ) : (
-                          <div className="flex items-center justify-end gap-2">
-                            <button onClick={() => handleEditClick(p)} className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-200 rounded-lg transition-colors" title="Editar">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button type="button" onClick={() => handleEditClick(p)} className="p-1.5 text-[#7C6E65] hover:text-[var(--text-main)] hover:bg-[#FAF6F3] rounded-full cursor-pointer" title="Editar">
                               <Edit2 className="w-4 h-4" />
                             </button>
                             <button onClick={() => handleDelete(p._id!)} className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Eliminar">

@@ -272,8 +272,8 @@ export default function HistoryView({
     <div className="w-full">
       <div className="flex flex-col md:flex-row md:items-center justify-between mb-5 gap-3">
         <div className="min-w-0">
-          <h2 className="text-xl sm:text-3xl font-extrabold text-gray-800">Historial y Actas</h2>
-          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+          <h2 className="text-xl sm:text-3xl font-extrabold text-[var(--text-main)]">Historial y Actas</h2>
+          <p className="text-xs sm:text-sm text-[#7C6E65] mt-0.5">
             Actas oficiales, certificados individuales y control de ganadores en vivo.
           </p>
         </div>
@@ -283,15 +283,15 @@ export default function HistoryView({
             <button
               type="button"
               onClick={exportPDF}
-              className="min-h-9 sm:min-h-10 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl font-bold hover:bg-gray-50 border border-gray-200 flex items-center gap-1.5 text-xs text-gray-700 bg-white shadow-xs cursor-pointer whitespace-nowrap shrink-0"
+              className="clay-btn-neutral min-h-9 sm:min-h-10 px-3 sm:px-3.5 py-1.5 sm:py-2 flex items-center gap-1.5 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
             >
-              <i className="fa-solid fa-file-pdf text-red-600" aria-hidden="true" />
+              <i className="fa-solid fa-file-pdf text-rose-500" aria-hidden="true" />
               <span>Acta PDF</span>
             </button>
             <button
               type="button"
               onClick={exportCSV}
-              className="min-h-9 sm:min-h-10 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl font-bold hover:bg-gray-50 border border-gray-200 flex items-center gap-1.5 text-xs text-gray-700 bg-white shadow-xs cursor-pointer whitespace-nowrap shrink-0"
+              className="clay-btn-neutral min-h-9 sm:min-h-10 px-3 sm:px-3.5 py-1.5 sm:py-2 flex items-center gap-1.5 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
             >
               <i className="fa-solid fa-file-csv text-emerald-600" aria-hidden="true" />
               <span>CSV</span>
@@ -312,7 +312,7 @@ export default function HistoryView({
                   }
                 });
               }}
-              className="min-h-9 sm:min-h-10 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl font-bold hover:bg-red-100 border border-red-200 flex items-center gap-1.5 text-xs text-red-600 bg-red-50 cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-9 sm:min-h-10 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl font-bold hover:bg-rose-100 border border-rose-200 flex items-center gap-1.5 text-xs text-rose-600 bg-rose-50 cursor-pointer whitespace-nowrap shrink-0"
             >
               <i className="fa-solid fa-trash-can" aria-hidden="true" />
               <span className="sm:hidden">Limpiar</span>
@@ -322,45 +322,45 @@ export default function HistoryView({
         )}
       </div>
 
-      {/* Horizontal 3-column KPI Summary Bar (ready for draw day on mobile & desktop) */}
+      {/* Horizontal 3-column KPI Summary Bar (Soft Clay + Circular Pastel Icons) */}
       <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-5">
-        <div className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left">
-          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center bg-amber-50 text-amber-600 shrink-0">
+        <div className="clay-card-sm p-2.5 sm:p-4 flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center bg-amber-50 text-amber-600 shrink-0">
             <i className="fa-solid fa-trophy text-sm sm:text-base" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <div className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase leading-tight truncate">
+            <div className="text-[10px] sm:text-xs font-bold text-[#7C6E65] uppercase leading-tight truncate">
               Ganadores
             </div>
-            <div className="text-lg sm:text-xl font-black text-slate-800 tabular-nums leading-tight mt-0.5">
+            <div className="text-lg sm:text-xl font-black text-[var(--text-main)] tabular-nums leading-tight mt-0.5">
               {winners.length}
             </div>
           </div>
         </div>
 
-        <div className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left">
-          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center bg-indigo-50 text-indigo-600 shrink-0">
+        <div className="clay-card-sm p-2.5 sm:p-4 flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left">
+          <div className="clay-icon-circle w-9 h-9 sm:w-11 sm:h-11 shrink-0">
             <i className="fa-solid fa-gift text-sm sm:text-base" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <div className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase leading-tight truncate">
+            <div className="text-[10px] sm:text-xs font-bold text-[#7C6E65] uppercase leading-tight truncate">
               Premios
             </div>
-            <div className="text-lg sm:text-xl font-black text-indigo-700 tabular-nums leading-tight mt-0.5">
+            <div className="text-lg sm:text-xl font-black tabular-nums leading-tight mt-0.5" style={{ color: 'var(--color-primary)' }}>
               {uniquePrizesWon}
             </div>
           </div>
         </div>
 
-        <div className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left">
-          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center bg-emerald-50 text-emerald-600 shrink-0">
+        <div className="clay-card-sm p-2.5 sm:p-4 flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center bg-emerald-50 text-emerald-600 shrink-0">
             <i className="fa-solid fa-clock text-sm sm:text-base" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <div className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase leading-tight truncate">
+            <div className="text-[10px] sm:text-xs font-bold text-[#7C6E65] uppercase leading-tight truncate">
               Último
             </div>
-            <div className="text-base sm:text-xl font-black text-slate-800 tabular-nums leading-tight mt-0.5">
+            <div className="text-base sm:text-xl font-black text-[var(--text-main)] tabular-nums leading-tight mt-0.5">
               {lastWinnerTime}
             </div>
           </div>
@@ -368,23 +368,23 @@ export default function HistoryView({
       </div>
 
       {winners.length === 0 ? (
-        <div className="bg-white rounded-2xl sm:rounded-3xl p-8 sm:p-14 text-center border border-slate-200/80 shadow-xs flex flex-col items-center">
-          <div className="w-16 h-16 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center mb-4">
+        <div className="clay-card p-8 sm:p-14 text-center flex flex-col items-center">
+          <div className="clay-icon-circle w-16 h-16 mb-4">
             <i className="fa-solid fa-file-signature text-2xl" aria-hidden="true" />
           </div>
-          <h3 className="text-lg sm:text-2xl font-extrabold text-gray-800 mb-1.5">
+          <h3 className="text-lg sm:text-2xl font-extrabold text-[var(--text-main)] mb-1.5">
             Listo para el sorteo en vivo
           </h3>
-          <p className="text-xs sm:text-sm text-gray-500 max-w-md">
+          <p className="text-xs sm:text-sm text-[#7C6E65] max-w-md">
             Cuando realices el sorteo en la pestaña "Sorteo en Vivo", cada ganador aparecerá aquí con su semilla criptográfica, certificado PDF y acta oficial.
           </p>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl shadow-xs border border-slate-200/80 overflow-hidden">
+        <div className="clay-card overflow-hidden">
           {/* Search and Page Size Header */}
-          <div className="p-3 sm:p-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-gray-50/50">
+          <div className="p-3 sm:p-4 border-b border-[#F0E6DF] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-[#FAF6F3]">
             <div className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#A6978D] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
@@ -393,7 +393,7 @@ export default function HistoryView({
                   setCurrentPage(1);
                 }}
                 placeholder="Buscar ganador por nombre, premio o semilla..."
-                className="w-full pl-10 pr-8 py-2 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                className="clay-input w-full pl-10 pr-8 py-2 text-xs sm:text-sm bg-white"
               />
               {searchQuery && (
                 <button
@@ -402,7 +402,7 @@ export default function HistoryView({
                     setSearchQuery('');
                     setCurrentPage(1);
                   }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-gray-600 rounded-md cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#A6978D] hover:text-[var(--text-main)] rounded-full cursor-pointer"
                   title="Limpiar búsqueda"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -410,20 +410,20 @@ export default function HistoryView({
               )}
             </div>
 
-            <div className="flex items-center justify-between sm:justify-end gap-3 text-xs text-gray-500">
+            <div className="flex items-center justify-between sm:justify-end gap-3 text-xs text-[#7C6E65]">
               <span>
-                Total: <strong className="text-gray-800">{indexedFilteredWinners.length}</strong>{' '}
+                Total: <strong className="text-[var(--text-main)]">{indexedFilteredWinners.length}</strong>{' '}
                 {indexedFilteredWinners.length === 1 ? 'ganador' : 'ganadores'}
               </span>
               <div className="flex items-center gap-1.5">
-                <span className="text-gray-500">Mostrar:</span>
+                <span>Mostrar:</span>
                 <select
                   value={itemsPerPage}
                   onChange={(e) => {
                     setItemsPerPage(Number(e.target.value));
                     setCurrentPage(1);
                   }}
-                  className="px-2 py-1.5 rounded-lg border border-gray-200 bg-white font-semibold text-gray-700 focus:outline-none cursor-pointer"
+                  className="clay-input px-2.5 py-1.5 bg-white font-bold text-xs cursor-pointer"
                 >
                   <option value={10}>10 / pág.</option>
                   <option value={25}>25 / pág.</option>

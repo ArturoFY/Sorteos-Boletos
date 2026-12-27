@@ -202,58 +202,61 @@ export const TicketForm: React.FC<TicketFormProps> = ({
   const peruDigitCount = currentData.telefono.replace(/\D/g, '').length;
 
   return (
-    <div className="bg-white border border-amber-200/90 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-4 h-full">
+    <div className="clay-card p-4 sm:p-5 flex flex-col justify-between gap-4 h-full">
       <div className="space-y-3.5">
         {/* Header bar with number badge */}
-        <div className="flex items-center justify-between gap-3 pb-3 border-b border-amber-100">
+        <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#F0E6DF]">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#b45309] bg-amber-100/70 px-2.5 py-0.5 rounded-full">
+              <span className="clay-badge-primary text-[10px] sm:text-xs uppercase tracking-wider px-2.5 py-0.5">
                 Registro de Participante
               </span>
               {hasRange && (
-                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#FAF6F3] text-[#6B5D54] border border-[#F0E6DF]">
                   Rango {config.numberPrefix}{padTicketNumber(minTicket, config.numberPadding)}–{config.numberPrefix}{padTicketNumber(maxTicket, config.numberPadding)}
                 </span>
               )}
             </div>
-            <h2 className="text-base sm:text-lg font-black text-amber-950 mt-1">
+            <h2 className="text-base sm:text-lg font-extrabold text-[var(--text-main)] mt-1">
               Emitir Nuevo Boleto
             </h2>
           </div>
 
           {/* Touch-Friendly Ticket Number Pill (skips already-emitted tickets) */}
           <div
-            className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 shadow-xs shrink-0 border ${
+            className={`flex items-center gap-1.5 rounded-2xl px-3 py-1.5 shrink-0 border ${
               isCurrentTaken
-                ? 'bg-rose-50 border-rose-300'
-                : 'bg-amber-50 border-amber-300'
+                ? 'bg-rose-50 border-rose-200'
+                : 'border-[var(--color-primary-border)]'
             }`}
+            style={!isCurrentTaken ? { backgroundColor: 'var(--color-primary-soft)' } : undefined}
           >
             <div className="text-right">
               <span
                 className={`text-[9px] uppercase font-bold block leading-none ${
-                  isCurrentTaken ? 'text-rose-600' : 'text-amber-800/80'
+                  isCurrentTaken ? 'text-rose-600' : 'text-[#7C6E65]'
                 }`}
               >
                 {isCurrentTaken ? 'Ya emitido' : 'Boleto libre'}
               </span>
               <span
                 className={`text-base sm:text-lg font-black font-mono tabular-nums leading-none ${
-                  isCurrentTaken ? 'text-rose-700 line-through' : 'text-[#b45309]'
+                  isCurrentTaken ? 'text-rose-700 line-through' : ''
                 }`}
+                style={!isCurrentTaken ? { color: 'var(--color-primary)' } : undefined}
               >
                 {config.numberPrefix}{formattedNum}
               </span>
             </div>
 
-            <div className="flex flex-col gap-0.5 pl-1.5 border-l border-amber-200">
+            <div className="flex flex-col gap-0.5 pl-1.5 border-l border-[#F0E6DF]">
               <button
                 type="button"
                 onClick={() => handleAdjustNumber(1)}
                 disabled={nextFreeUp === null}
                 aria-label="Siguiente boleto libre"
-                className="p-1 hover:bg-amber-200/60 text-amber-800 rounded cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                className="p-1 hover:bg-white/70 rounded-lg cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                style={{ color: 'var(--color-primary)' }}
                 title={
                   nextFreeUp !== null
                     ? `Siguiente libre (${config.numberPrefix}${padTicketNumber(nextFreeUp, config.numberPadding)})`
@@ -267,7 +270,8 @@ export const TicketForm: React.FC<TicketFormProps> = ({
                 onClick={() => handleAdjustNumber(-1)}
                 disabled={nextFreeDown === null}
                 aria-label="Boleto libre anterior"
-                className="p-1 hover:bg-amber-200/60 text-amber-800 rounded cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                className="p-1 hover:bg-white/70 rounded-lg cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                style={{ color: 'var(--color-primary)' }}
                 title={
                   nextFreeDown !== null
                     ? `Libre anterior (${config.numberPrefix}${padTicketNumber(nextFreeDown, config.numberPadding)})`
@@ -282,7 +286,7 @@ export const TicketForm: React.FC<TicketFormProps> = ({
 
         {/* Compact alert when current number is already issued */}
         {isCurrentTaken && (
-          <div className="flex items-center justify-between gap-2 px-3 py-2 bg-rose-50 border border-rose-200 rounded-xl text-[11px] text-rose-800">
+          <div className="flex items-center justify-between gap-2 px-3 py-2 bg-rose-50 border border-rose-200 rounded-2xl text-[11px] text-rose-800">
             <span className="font-semibold">
               <i className="fa-solid fa-ban mr-1.5" aria-hidden="true" />
               El boleto <strong>{config.numberPrefix}{formattedNum}</strong> ya está registrado.
@@ -291,7 +295,7 @@ export const TicketForm: React.FC<TicketFormProps> = ({
               <button
                 type="button"
                 onClick={() => handleSelectNumber(preferredFreeNumber)}
-                className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold whitespace-nowrap cursor-pointer"
+                className="px-2.5 py-1 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-bold whitespace-nowrap cursor-pointer"
               >
                 Ir a {config.numberPrefix}{padTicketNumber(preferredFreeNumber, config.numberPadding)}
               </button>
@@ -301,9 +305,12 @@ export const TicketForm: React.FC<TicketFormProps> = ({
 
         {/* Small visual alert when earlier free gaps exist inside the range */}
         {totalGapCount > 0 && !isCurrentTaken && (
-          <div className="flex flex-wrap items-center justify-between gap-1.5 px-3 py-2 bg-amber-50/90 border border-amber-200/90 rounded-xl text-[11px] text-amber-900">
+          <div
+            className="flex flex-wrap items-center justify-between gap-1.5 px-3 py-2 rounded-2xl text-[11px] border border-[var(--color-primary-border)]"
+            style={{ backgroundColor: 'var(--color-primary-softer)', color: 'var(--text-main)' }}
+          >
             <div className="flex items-center gap-1.5 min-w-0">
-              <i className="fa-solid fa-circle-info text-amber-600 shrink-0" aria-hidden="true" />
+              <i className="fa-solid fa-circle-info shrink-0" style={{ color: 'var(--color-primary)' }} aria-hidden="true" />
               <span className="font-semibold">
                 {totalGapCount === 1
                   ? 'Hay 1 espacio libre anterior:'
@@ -316,18 +323,23 @@ export const TicketForm: React.FC<TicketFormProps> = ({
                   key={gapNum}
                   type="button"
                   onClick={() => handleSelectNumber(gapNum)}
-                  className={`px-1.5 py-0.5 rounded-md font-mono font-bold text-[10px] border cursor-pointer ${
+                  className={`px-2 py-0.5 rounded-full font-mono font-bold text-[10px] border cursor-pointer ${
                     currentNumber === gapNum
-                      ? 'bg-[#ffb700] text-amber-950 border-amber-500'
-                      : 'bg-white hover:bg-amber-100 text-amber-900 border-amber-300'
+                      ? 'text-white border-transparent'
+                      : 'bg-white hover:bg-[#FAF6F3] text-[var(--text-main)] border-[#F0E6DF]'
                   }`}
+                  style={
+                    currentNumber === gapNum
+                      ? { backgroundColor: 'var(--color-primary)' }
+                      : undefined
+                  }
                   title={`Usar boleto libre ${config.numberPrefix}${padTicketNumber(gapNum, config.numberPadding)}`}
                 >
                   {config.numberPrefix}{padTicketNumber(gapNum, config.numberPadding)}
                 </button>
               ))}
               {totalGapCount > freeGaps.length && (
-                <span className="text-[10px] text-amber-700 font-bold">
+                <span className="text-[10px] font-bold" style={{ color: 'var(--color-primary)' }}>
                   +{totalGapCount - freeGaps.length}
                 </span>
               )}
@@ -335,7 +347,7 @@ export const TicketForm: React.FC<TicketFormProps> = ({
                 <button
                   type="button"
                   onClick={() => handleSelectNumber(preferredFreeNumber)}
-                  className="ml-1 px-1.5 py-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-[10px] cursor-pointer"
+                  className="clay-badge-primary ml-1 px-2 py-0.5 text-[10px] cursor-pointer"
                   title="Volver al correlativo actual"
                 >
                   Seguir en {config.numberPrefix}{padTicketNumber(preferredFreeNumber, config.numberPadding)}
@@ -346,8 +358,8 @@ export const TicketForm: React.FC<TicketFormProps> = ({
         )}
 
         {formError && (
-          <div role="alert" className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-800">
-            <AlertCircle className="w-4 h-4 shrink-0 text-red-600" aria-hidden="true" />
+          <div role="alert" className="flex items-center gap-2 p-3 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-800">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" aria-hidden="true" />
             <span>{formError}</span>
           </div>
         )}
@@ -355,10 +367,10 @@ export const TicketForm: React.FC<TicketFormProps> = ({
         {/* Main Form Fields */}
         <form id="ticket-emit-form" onSubmit={(e) => handleSubmit(e, 'share')} className="space-y-4">
           <div>
-            <label htmlFor="ticket-participant-name" className="text-xs font-bold text-amber-950 mb-1.5 flex items-center gap-1.5">
-              <i className="fa-solid fa-user text-[#d97706] text-xs" aria-hidden="true" />
+            <label htmlFor="ticket-participant-name" className="text-xs font-bold text-[var(--text-main)] mb-1.5 flex items-center gap-1.5">
+              <i className="fa-solid fa-user text-xs" style={{ color: 'var(--color-primary)' }} aria-hidden="true" />
               <span>Nombres completos</span>
-              <span className="text-red-500" aria-hidden="true">*</span>
+              <span className="text-rose-500" aria-hidden="true">*</span>
             </label>
             <input
               id="ticket-participant-name"
@@ -369,23 +381,23 @@ export const TicketForm: React.FC<TicketFormProps> = ({
               value={currentData.nombre}
               onChange={(e) => handleFieldChange('nombre', e.target.value)}
               placeholder="Ej. Carmen Rosa Mendoza…"
-              className="w-full min-h-11 bg-[#fffdfa] border border-amber-200 focus:border-[#ffb700] focus:ring-2 focus:ring-[#ffb700]/25 rounded-xl px-3.5 py-2.5 text-amber-950 placeholder-neutral-400 text-sm font-semibold"
+              className="clay-input w-full min-h-11 px-3.5 py-2.5 text-sm font-semibold"
             />
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="ticket-participant-phone" className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
-                <i className="fa-brands fa-whatsapp text-emerald-600 text-sm" aria-hidden="true" />
+              <label htmlFor="ticket-participant-phone" className="text-xs font-bold text-[var(--text-main)] flex items-center gap-1.5">
+                <i className="fa-brands fa-whatsapp text-[#25D366] text-sm" aria-hidden="true" />
                 <span>Teléfono / WhatsApp</span>
-                <span className="text-red-500" aria-hidden="true">*</span>
+                <span className="text-rose-500" aria-hidden="true">*</span>
               </label>
               {isPeru && (
                 <span
-                  className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${
+                  className={`text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full ${
                     peruDigitCount === 9
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : 'bg-amber-100/80 text-amber-800'
+                      ? 'clay-badge-mint'
+                      : 'clay-badge-primary'
                   }`}
                 >
                   {peruDigitCount}/9 dígitos
@@ -397,7 +409,7 @@ export const TicketForm: React.FC<TicketFormProps> = ({
                 aria-label="Código de país"
                 value={currentData.countryCode}
                 onChange={(e) => handleFieldChange('countryCode', e.target.value)}
-                className="min-h-11 bg-[#fffdfa] border border-amber-200 text-amber-950 text-xs font-semibold rounded-xl px-2.5 py-2.5 focus:border-[#ffb700] cursor-pointer"
+                className="clay-input min-h-11 text-xs font-semibold px-2.5 py-2.5 cursor-pointer"
               >
                 {COUNTRY_CODES.map((c) => (
                   <option key={c.code} value={c.code}>
@@ -418,7 +430,7 @@ export const TicketForm: React.FC<TicketFormProps> = ({
                 value={currentData.telefono}
                 onChange={(e) => handleFieldChange('telefono', e.target.value)}
                 placeholder={isPeru ? '987654321 (9 dígitos)' : 'Número de teléfono…'}
-                className="flex-1 min-w-0 min-h-11 bg-[#fffdfa] border border-amber-200 focus:border-[#ffb700] focus:ring-2 focus:ring-[#ffb700]/25 rounded-xl px-3.5 py-2.5 text-amber-950 placeholder-neutral-400 text-sm font-semibold font-mono tabular-nums"
+                className="clay-input flex-1 min-w-0 min-h-11 px-3.5 py-2.5 text-sm font-semibold font-mono tabular-nums"
               />
             </div>
           </div>
@@ -428,7 +440,7 @@ export const TicketForm: React.FC<TicketFormProps> = ({
             <button
               type="submit"
               disabled={isCurrentTaken}
-              className="w-full min-h-12 py-3 px-4 bg-[#25D366] hover:bg-[#1ebe5d] disabled:opacity-45 disabled:cursor-not-allowed text-white font-black rounded-xl text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full min-h-12 py-3 px-4 bg-[#25D366] hover:bg-[#1ebe5d] disabled:opacity-45 disabled:cursor-not-allowed text-white font-extrabold rounded-2xl text-sm shadow-[0_6px_16px_-4px_rgba(37,211,102,0.45)] flex items-center justify-center gap-2 cursor-pointer"
             >
               <i className="fa-brands fa-whatsapp text-lg" aria-hidden="true" />
               <span>Emitir y Enviar por WhatsApp</span>
@@ -439,9 +451,9 @@ export const TicketForm: React.FC<TicketFormProps> = ({
               type="button"
               disabled={isCurrentTaken}
               onClick={(e) => handleSubmit(e, 'regular')}
-              className="w-full min-h-11 py-2.5 px-4 bg-amber-50/80 hover:bg-amber-100/90 disabled:opacity-45 disabled:cursor-not-allowed text-amber-900 border border-amber-300/80 font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
+              className="clay-btn-soft w-full min-h-11 py-2.5 px-4 disabled:opacity-45 disabled:cursor-not-allowed text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
             >
-              <Check className="w-4 h-4 text-emerald-700" aria-hidden="true" />
+              <Check className="w-4 h-4" aria-hidden="true" />
               <span>Solo Guardar Boleto {config.numberPrefix}{formattedNum}</span>
             </button>
           </div>
@@ -449,10 +461,10 @@ export const TicketForm: React.FC<TicketFormProps> = ({
       </div>
 
       {/* Compact Footer Info */}
-      <div className="flex items-center justify-between pt-3 border-t border-amber-100 text-xs text-amber-800/80">
+      <div className="flex items-center justify-between pt-3 border-t border-[#F0E6DF] text-xs text-[#7C6E65]">
         <span className="tabular-nums">
           Siguiente libre:{' '}
-          <strong className="font-mono">
+          <strong className="font-mono text-[var(--text-main)]">
             {nextFreeUp !== null
               ? `${config.numberPrefix}${padTicketNumber(nextFreeUp, config.numberPadding)}`
               : preferredFreeNumber !== null && preferredFreeNumber !== currentNumber
@@ -463,7 +475,7 @@ export const TicketForm: React.FC<TicketFormProps> = ({
         <button
           type="button"
           onClick={onResetFields}
-          className="hover:text-amber-950 inline-flex items-center gap-1.5 cursor-pointer font-semibold py-1"
+          className="hover:text-[var(--text-main)] inline-flex items-center gap-1.5 cursor-pointer font-semibold py-1"
         >
           <i className="fa-solid fa-rotate-left text-xs" aria-hidden="true" />
           <span>Limpiar</span>

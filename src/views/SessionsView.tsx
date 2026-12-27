@@ -209,8 +209,8 @@ export default function SessionsView({
     <div className="w-full space-y-6 pb-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Mis Sorteos</h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+          <h1 className="text-xl sm:text-3xl font-extrabold text-[var(--text-main)]">Mis Sorteos</h1>
+          <p className="text-xs sm:text-sm text-[#7C6E65] mt-0.5">
             Administra tus campañas, cambia de evento o crea un nuevo sorteo.
           </p>
         </div>
@@ -228,7 +228,7 @@ export default function SessionsView({
             <button
               type="button"
               onClick={handleUpdateCurrent}
-              className="min-h-10 flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold cursor-pointer"
+              className="clay-btn-neutral min-h-10 flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold cursor-pointer"
             >
               <Save className="w-4 h-4" aria-hidden="true" />
               <span>Guardar</span>
@@ -237,7 +237,7 @@ export default function SessionsView({
             <button
               type="button"
               onClick={() => setIsSaving(true)}
-              className="min-h-10 flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold cursor-pointer"
+              className="clay-btn-neutral min-h-10 flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold cursor-pointer"
             >
               <Save className="w-4 h-4" aria-hidden="true" />
               <span>Guardar</span>
@@ -247,8 +247,7 @@ export default function SessionsView({
           <button
             type="button"
             onClick={handleNewSessionClick}
-            className="min-h-10 flex items-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs font-bold shadow-xs hover:opacity-95 cursor-pointer"
-            style={{ backgroundColor: customization.primaryColor }}
+            className="clay-btn-primary min-h-10 flex items-center gap-1.5 px-4 py-2 text-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             <span>Nuevo Sorteo</span>
@@ -263,15 +262,17 @@ export default function SessionsView({
       </div>
 
       {isSaving && (
-        <div className="mb-8 p-6 bg-white rounded-2xl shadow-sm border border-gray-100 flex items-end gap-4">
+        <div className="clay-card p-5 sm:p-6 flex flex-col sm:flex-row items-stretch sm:items-end gap-3.5">
           <div className="flex-1">
-            <label className="block text-sm font-medium text-gray-700 mb-2">Nombre del Sorteo</label>
+            <label className="block text-xs font-bold text-[#6B5D54] uppercase tracking-wider mb-1.5">
+              Nombre del Sorteo
+            </label>
             <input
               type="text"
               value={newSessionName}
               onChange={(e) => setNewSessionName(e.target.value)}
               placeholder="Ej. Gran Sorteo Aniversario Vida C Plus"
-              className="w-full px-4 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="clay-input w-full px-4 py-2.5 text-sm"
               autoFocus
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleSave();
@@ -279,16 +280,17 @@ export default function SessionsView({
             />
           </div>
           <button
+            type="button"
             onClick={handleSave}
             disabled={!newSessionName.trim()}
-            className="px-6 py-2 rounded-xl text-white font-medium transition-colors disabled:opacity-50"
-            style={{ backgroundColor: customization.primaryColor }}
+            className="clay-btn-primary px-5 py-2.5 text-sm disabled:opacity-50 cursor-pointer"
           >
             Confirmar Guardado
           </button>
           <button
+            type="button"
             onClick={() => setIsSaving(false)}
-            className="px-4 py-2 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 font-medium transition-colors"
+            className="clay-btn-neutral px-4 py-2.5 text-sm cursor-pointer"
           >
             Cancelar
           </button>
@@ -296,73 +298,85 @@ export default function SessionsView({
       )}
 
       {sessions.length === 0 ? (
-        <div className="text-center py-16 bg-white rounded-2xl border border-gray-100">
-          <FolderOpen className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-gray-800 mb-1">No tienes sorteos guardados</h3>
-          <p className="text-gray-500 text-sm max-w-sm mx-auto">
-            Puedes cargar participantes y premios, y luego presionar "Guardar Sorteo" para tenerlos aquí disponibles en cualquier momento.
+        <div className="clay-card text-center py-14 px-6 flex flex-col items-center">
+          <div className="clay-icon-circle w-16 h-16 mb-4">
+            <FolderOpen className="w-8 h-8" />
+          </div>
+          <h3 className="text-lg font-extrabold text-[var(--text-main)] mb-1">No tienes sorteos guardados</h3>
+          <p className="text-[#7C6E65] text-sm max-w-sm mx-auto">
+            Puedes cargar participantes y premios, y luego presionar "Guardar" para tenerlos aquí disponibles en cualquier momento.
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {sessions.map((session) => (
-            <div
-              key={session.id}
-              className={`p-6 bg-white rounded-2xl border transition-all ${
-                activeSessionId === session.id
-                  ? 'border-indigo-500 shadow-md ring-2 ring-indigo-500/10'
-                  : 'border-gray-100 shadow-sm hover:shadow-md'
-              }`}
-            >
-              <div className="flex items-start justify-between mb-4">
-                <div className="flex-1 pr-2">
-                  <h3 className="font-bold text-gray-800 text-lg leading-tight truncate" title={session.name}>
-                    {session.name}
-                  </h3>
-                  {activeSessionId === session.id && (
-                    <span className="inline-block mt-1 text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 font-semibold">
-                      Sorteo Activo
-                    </span>
-                  )}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          {sessions.map((session) => {
+            const isActive = activeSessionId === session.id;
+            return (
+              <div
+                key={session.id}
+                className="clay-card p-5 flex flex-col justify-between"
+                style={
+                  isActive
+                    ? {
+                        borderColor: 'var(--color-primary)',
+                        boxShadow: '0 0 0 3px var(--color-primary-ring), var(--shadow-clay)',
+                      }
+                    : undefined
+                }
+              >
+                <div>
+                  <div className="flex items-start justify-between mb-4 gap-2">
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-extrabold text-[var(--text-main)] text-base sm:text-lg leading-tight truncate" title={session.name}>
+                        {session.name}
+                      </h3>
+                      {isActive && (
+                        <span className="clay-badge-primary inline-block mt-1.5 text-[11px] px-2.5 py-0.5">
+                          Sorteo Activo
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(session.id, session.name)}
+                      className="p-2 text-[#A6978D] hover:text-rose-600 rounded-full hover:bg-rose-50 cursor-pointer shrink-0"
+                      title="Eliminar sorteo"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="space-y-2 mb-5 text-xs sm:text-sm text-[#7C6E65]">
+                    <div className="flex items-center gap-2">
+                      <Calendar className="w-4 h-4 text-[#A6978D]" />
+                      <span>{new Date(session.createdAt).toLocaleDateString()}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Users className="w-4 h-4 text-[#A6978D]" />
+                      <span className="font-bold text-[var(--text-main)]">{session.participants.length}</span> participantes
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Gift className="w-4 h-4 text-[#A6978D]" />
+                      <span className="font-bold text-[var(--text-main)]">{session.prizes.length}</span> premios
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Trophy className="w-4 h-4 text-[#A6978D]" />
+                      <span className="font-bold text-[var(--text-main)]">{session.winners.length}</span> ganadores
+                    </div>
+                  </div>
                 </div>
+
                 <button
-                  onClick={() => handleDelete(session.id, session.name)}
-                  className="p-1.5 text-gray-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors"
-                  title="Eliminar sorteo"
+                  type="button"
+                  onClick={() => handleLoadSessionClick(session)}
+                  className="clay-btn-primary w-full flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm cursor-pointer"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Play className="w-4 h-4" />
+                  <span>Cargar Sorteo</span>
                 </button>
               </div>
-
-              <div className="space-y-2 mb-6">
-                <div className="flex items-center text-sm text-gray-500 gap-2">
-                  <Calendar className="w-4 h-4" />
-                  {new Date(session.createdAt).toLocaleDateString()}
-                </div>
-                <div className="flex items-center text-sm text-gray-500 gap-2">
-                  <Users className="w-4 h-4" />
-                  <span className="font-medium">{session.participants.length}</span> participantes
-                </div>
-                <div className="flex items-center text-sm text-gray-500 gap-2">
-                  <Gift className="w-4 h-4" />
-                  <span className="font-medium">{session.prizes.length}</span> premios
-                </div>
-                <div className="flex items-center text-sm text-gray-500 gap-2">
-                  <Trophy className="w-4 h-4" />
-                  <span className="font-medium">{session.winners.length}</span> ganadores
-                </div>
-              </div>
-
-              <button
-                onClick={() => handleLoadSessionClick(session)}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-white font-medium transition-colors"
-                style={{ backgroundColor: customization.primaryColor }}
-              >
-                <Play className="w-4 h-4" />
-                Cargar Sorteo
-              </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

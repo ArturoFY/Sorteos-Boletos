@@ -74,13 +74,13 @@ export default function TopHeader({
   const currentTitle = TAB_TITLES[currentTab] || 'Panel';
 
   return (
-    <header className="h-14 shrink-0 bg-white border-b border-slate-200/90 px-3 sm:px-5 flex items-center justify-between gap-3 sticky top-0 z-30 select-none">
+    <header className="h-14 shrink-0 bg-[#FFFDFB] border-b border-[#F0E6DF] px-3 sm:px-5 flex items-center justify-between gap-3 sticky top-0 z-30 select-none">
       {/* Left: Drawer/Sidebar Toggle + Current View Context */}
       <div className="flex items-center gap-2.5 min-w-0">
         <button
           type="button"
           onClick={onToggleSidebar}
-          className="min-h-10 min-w-10 flex items-center justify-center rounded-xl text-slate-600 hover:text-slate-950 hover:bg-slate-100 cursor-pointer shrink-0"
+          className="min-h-10 min-w-10 flex items-center justify-center rounded-2xl text-[#6B5D54] hover:text-[var(--text-main)] hover:bg-[var(--color-primary-soft)] cursor-pointer shrink-0"
           aria-label={isSidebarCollapsed ? 'Expandir menú lateral' : 'Contraer menú lateral'}
           title={isSidebarCollapsed ? 'Expandir menú' : 'Contraer menú'}
         >
@@ -93,18 +93,18 @@ export default function TopHeader({
         </button>
 
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="font-extrabold text-sm sm:text-base text-slate-900 truncate">
+          <span className="font-extrabold text-sm sm:text-base text-[var(--text-main)] truncate">
             {currentTitle}
           </span>
 
           {activeSession && (
             <span
-              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg truncate max-w-[180px] md:max-w-[260px]"
+              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-bold text-[#6B5D54] bg-[#FAF6F3] border border-[#F0E6DF] px-3 py-1 rounded-full truncate max-w-[180px] md:max-w-[260px]"
               title={`Sorteo activo: ${activeSession.name}`}
             >
               <span
                 className="w-2 h-2 rounded-full shrink-0"
-                style={{ backgroundColor: customization.primaryColor }}
+                style={{ backgroundColor: 'var(--color-primary)' }}
                 aria-hidden="true"
               />
               <span className="truncate">{activeSession.name}</span>
@@ -115,7 +115,8 @@ export default function TopHeader({
             <span
               role="status"
               aria-live="polite"
-              className="text-[11px] font-semibold text-indigo-600 shrink-0"
+              className="text-[11px] font-bold shrink-0"
+              style={{ color: 'var(--color-primary)' }}
             >
               Guardando…
             </span>
@@ -123,13 +124,13 @@ export default function TopHeader({
         </div>
       </div>
 
-      {/* Right: Compact Essential Controls (no duplicate nav buttons) */}
+      {/* Right: Compact Essential Controls */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         {userRole !== 'operator' && onOpenShareScreen && (
           <button
             type="button"
             onClick={onOpenShareScreen}
-            className="min-h-10 flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-indigo-200 bg-indigo-50/80 text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+            className="clay-btn-soft min-h-10 flex items-center gap-1.5 px-3.5 py-1.5 text-xs cursor-pointer"
             aria-label="Compartir sorteo a pantalla o televisor"
             title="Proyectar en TV o proyector"
           >
@@ -138,7 +139,7 @@ export default function TopHeader({
             {viewerCount > 0 && (
               <span
                 className="px-1.5 py-0.5 rounded-full text-[10px] font-black text-white tabular-nums"
-                style={{ backgroundColor: customization.primaryColor }}
+                style={{ backgroundColor: 'var(--color-primary)' }}
               >
                 {viewerCount}
               </span>
@@ -149,7 +150,7 @@ export default function TopHeader({
         <button
           type="button"
           onClick={toggleFullScreen}
-          className="hidden sm:flex min-h-10 min-w-10 items-center justify-center rounded-xl text-slate-600 hover:text-slate-950 hover:bg-slate-100 cursor-pointer"
+          className="hidden sm:flex min-h-10 min-w-10 items-center justify-center rounded-2xl text-[#6B5D54] hover:text-[var(--text-main)] hover:bg-[#FAF6F3] cursor-pointer"
           aria-label={isFullscreen ? 'Salir de pantalla completa' : 'Activar pantalla completa'}
           title={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
         >
@@ -170,11 +171,19 @@ export default function TopHeader({
                 setCurrentTab('settings');
               }
             }}
-            className={`min-h-10 min-w-10 sm:px-3 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold cursor-pointer ${
+            className={`min-h-10 min-w-10 sm:px-3.5 flex items-center justify-center gap-1.5 rounded-2xl text-xs font-bold cursor-pointer ${
               currentTab === 'settings'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
+                ? 'text-white'
+                : 'text-[#6B5D54] hover:text-[var(--text-main)] hover:bg-[#FAF6F3]'
             }`}
+            style={
+              currentTab === 'settings'
+                ? {
+                    backgroundColor: 'var(--color-primary)',
+                    boxShadow: '0 6px 14px -4px var(--color-primary-shadow)',
+                  }
+                : undefined
+            }
             aria-label="Configuración protegida"
             title="Configuración"
           >

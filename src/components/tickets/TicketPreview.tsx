@@ -90,16 +90,16 @@ export const TicketPreview: React.FC<TicketPreviewProps> = ({
   const isLightStyle = config.ticketVariant === 'light';
 
   return (
-    <div className="bg-white border border-amber-200/90 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3.5 h-full">
+    <div className="clay-card p-4 sm:p-5 flex flex-col justify-between gap-3.5 h-full">
       {/* Header bar with Style Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-amber-100">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-[#F0E6DF]">
         <div className="min-w-0">
-          <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#b45309] bg-amber-100/70 px-2.5 py-0.5 rounded-full">
+          <span className="clay-badge-primary text-[10px] sm:text-xs uppercase tracking-wider px-2.5 py-0.5">
             Vista Previa en Vivo
           </span>
-          <h2 className="text-base sm:text-lg font-black text-amber-950 mt-1 flex items-center gap-2">
+          <h2 className="text-base sm:text-lg font-extrabold text-[var(--text-main)] mt-1 flex items-center gap-2">
             <span>Boleto Digital</span>
-            <span className="text-xs px-2 py-0.5 rounded-md bg-amber-50 text-[#b45309] border border-amber-300 font-mono tabular-nums font-bold">
+            <span className="clay-badge-primary text-xs px-2.5 py-0.5 font-mono tabular-nums">
               {config.numberPrefix}{currentTicket.formattedNumber}
             </span>
           </h2>
@@ -107,16 +107,24 @@ export const TicketPreview: React.FC<TicketPreviewProps> = ({
 
         <div className="flex items-center gap-1.5">
           {onUpdateVariant && (
-            <div className="flex items-center gap-1 bg-amber-50/80 p-1 rounded-xl border border-amber-200 text-xs" role="group" aria-label="Estilo visual del boleto">
+            <div className="flex items-center gap-1 bg-[#FAF6F3] p-1 rounded-2xl border border-[#F0E6DF] text-xs" role="group" aria-label="Estilo visual del boleto">
               <button
                 type="button"
                 onClick={() => onUpdateVariant('original')}
                 aria-pressed={!isLightStyle}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer flex items-center gap-1.5 ${
                   !isLightStyle
-                    ? 'bg-[#ffb700] text-amber-950 shadow-xs'
-                    : 'text-amber-800 hover:text-amber-950'
+                    ? 'text-white'
+                    : 'text-[#6B5D54] hover:text-[var(--text-main)]'
                 }`}
+                style={
+                  !isLightStyle
+                    ? {
+                        backgroundColor: 'var(--color-primary)',
+                        boxShadow: '0 4px 10px -2px var(--color-primary-shadow)',
+                      }
+                    : undefined
+                }
               >
                 <Moon className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Oscuro</span>
@@ -125,11 +133,19 @@ export const TicketPreview: React.FC<TicketPreviewProps> = ({
                 type="button"
                 onClick={() => onUpdateVariant('light')}
                 aria-pressed={isLightStyle}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer flex items-center gap-1.5 ${
                   isLightStyle
-                    ? 'bg-[#ffb700] text-amber-950 shadow-xs'
-                    : 'text-amber-800 hover:text-amber-950'
+                    ? 'text-white'
+                    : 'text-[#6B5D54] hover:text-[var(--text-main)]'
                 }`}
+                style={
+                  isLightStyle
+                    ? {
+                        backgroundColor: 'var(--color-primary)',
+                        boxShadow: '0 4px 10px -2px var(--color-primary-shadow)',
+                      }
+                    : undefined
+                }
               >
                 <Sun className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Claro</span>
@@ -142,7 +158,7 @@ export const TicketPreview: React.FC<TicketPreviewProps> = ({
             onClick={() => setIsFullscreen(true)}
             aria-label="Ampliar vista previa del boleto"
             title="Ver boleto ampliado"
-            className="min-h-9 min-w-9 p-2 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-amber-900 flex items-center justify-center cursor-pointer"
+            className="clay-btn-neutral min-h-9 min-w-9 p-2 flex items-center justify-center cursor-pointer"
           >
             <ZoomIn className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -150,12 +166,12 @@ export const TicketPreview: React.FC<TicketPreviewProps> = ({
       </div>
 
       {/* Canvas container filling 100% width with preserved 3:1 aspect ratio */}
-      <div className="relative rounded-xl border border-amber-300/80 bg-amber-50/20 p-2 sm:p-3 shadow-inner flex-1 flex flex-col justify-center">
-        <div className="relative rounded-lg flex items-center justify-center w-full">
+      <div className="relative rounded-2xl border border-[#F0E6DF] bg-[#FAF6F3] p-2 sm:p-3 flex-1 flex flex-col justify-center">
+        <div className="relative rounded-xl flex items-center justify-center w-full">
           <canvas
             ref={canvasRef}
             onClick={() => setIsFullscreen(true)}
-            className="w-full h-auto aspect-[3/1] rounded-lg shadow-md block object-contain select-none cursor-zoom-in"
+            className="w-full h-auto aspect-[3/1] rounded-xl shadow-md block object-contain select-none cursor-zoom-in"
           />
         </div>
 

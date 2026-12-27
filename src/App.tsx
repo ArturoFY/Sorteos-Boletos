@@ -69,12 +69,12 @@ const TAB_DOCUMENT_TITLES: Record<string, string> = {
   settings: 'Configuración',
 };
 
-const DEFAULT_FONT = "'Plus Jakarta Sans', 'Baloo 2', system-ui, sans-serif";
+const DEFAULT_FONT = "'Plus Jakarta Sans', 'Baloo 2', 'Nunito', system-ui, sans-serif";
 const DEFAULT_CUSTOMIZATION: Customization = {
-  primaryColor: '#4f46e5',
-  secondaryColor: '#818cf8',
-  backgroundColor: '#f8fafc',
-  textColor: '#0f172a',
+  primaryColor: '#F26522',
+  secondaryColor: '#FFD6B8',
+  backgroundColor: '#FDF8F5',
+  textColor: '#2D241E',
   fontFamily: DEFAULT_FONT,
   logoUrl: null,
 };
@@ -379,6 +379,19 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
       }
     };
   }, [isAuthenticated, isDataLoaded, userRole, customization]);
+
+  // 4b. Sync dynamic CSS variables to :root in real time
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--color-primary', customization.primaryColor || '#F26522');
+    root.style.setProperty('--color-secondary', customization.secondaryColor || '#FFD6B8');
+    root.style.setProperty('--bg-main', customization.backgroundColor || '#FDF8F5');
+    root.style.setProperty('--text-main', customization.textColor || '#2D241E');
+    root.style.setProperty(
+      '--font-display',
+      customization.fontFamily || "'Plus Jakarta Sans', 'Baloo 2', 'Nunito', system-ui, sans-serif"
+    );
+  }, [customization]);
 
   // Participant masking
   const participants = useMemo(() => {

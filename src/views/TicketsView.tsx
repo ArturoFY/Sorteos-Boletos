@@ -389,29 +389,32 @@ export default function TicketsView({
 
   return (
     <div className="w-full space-y-5 pb-6">
-      {/* Compact Header Toolbar (1 primary CTA + 1 clean menu, no button overload) */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
+      {/* Compact Header Toolbar (Soft Clay Card) */}
+      <div className="clay-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3.5 min-w-0">
           <div
-            className="w-10 h-10 rounded-xl flex items-center justify-center text-white shadow-xs shrink-0"
-            style={{ backgroundColor: customization.primaryColor }}
+            className="w-11 h-11 rounded-2xl flex items-center justify-center text-white shrink-0"
+            style={{
+              backgroundColor: 'var(--color-primary)',
+              boxShadow: '0 6px 16px -4px var(--color-primary-shadow)',
+            }}
             aria-hidden="true"
           >
             <i className="fa-solid fa-ticket text-base" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-lg sm:text-xl font-extrabold text-slate-900">Emisión de Boletos</h1>
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold tabular-nums border border-amber-300">
+              <h1 className="text-lg sm:text-xl font-extrabold text-[var(--text-main)]">Emisión de Boletos</h1>
+              <span className="clay-badge-primary text-xs px-2.5 py-0.5 tabular-nums">
                 {tickets.length} emitidos
               </span>
               {ticketRangeStart != null && ticketRangeEnd != null && (
-                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-mono font-bold border border-indigo-200">
+                <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#FAF6F3] text-[#6B5D54] font-mono font-bold border border-[#F0E6DF]">
                   Mi rango: {effectiveTicketConfig.numberPrefix}{padTicketNumber(ticketRangeStart, effectiveTicketConfig.numberPadding)}–{effectiveTicketConfig.numberPrefix}{padTicketNumber(ticketRangeEnd, effectiveTicketConfig.numberPadding)}
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[#7C6E65] mt-0.5">
               Correlativo atómico con QR verificable y sincronización automática con Participantes.
             </p>
           </div>
@@ -429,9 +432,9 @@ export default function TicketsView({
           <button
             type="button"
             onClick={() => setIsBatchOpen(true)}
-            className="min-h-10 px-3.5 py-2 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-950 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            className="clay-btn-soft min-h-10 px-3.5 py-2 text-xs flex items-center gap-1.5 cursor-pointer"
           >
-            <Users className="w-4 h-4 text-amber-700" aria-hidden="true" />
+            <Users className="w-4 h-4" aria-hidden="true" />
             <span>Por Lote</span>
           </button>
 
@@ -439,8 +442,7 @@ export default function TicketsView({
             <button
               type="button"
               onClick={onNextStep}
-              className="min-h-10 px-3.5 py-2 rounded-xl text-white text-xs font-bold flex items-center gap-1.5 shadow-xs hover:opacity-95 cursor-pointer"
-              style={{ backgroundColor: customization.primaryColor }}
+              className="clay-btn-primary min-h-10 px-4 py-2 text-xs flex items-center gap-1.5 cursor-pointer"
             >
               <span>Participantes</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -460,27 +462,27 @@ export default function TicketsView({
         <div
           role="status"
           aria-live="polite"
-          className="p-3.5 sm:p-4 bg-white border border-amber-300 rounded-2xl flex flex-wrap items-center justify-between gap-3 shadow-xs"
+          className="clay-card-sm p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center shrink-0">
               <Check className="w-4 h-4 stroke-[3]" aria-hidden="true" />
             </div>
             <div className="text-xs sm:text-sm min-w-0">
-              <p className="font-extrabold text-amber-950 flex items-center gap-1.5 flex-wrap">
+              <p className="font-extrabold text-[var(--text-main)] flex items-center gap-1.5 flex-wrap">
                 <span>Boleto guardado con QR</span>
-                <span className="font-mono tabular-nums text-[#b45309] font-black">
+                <span className="font-mono tabular-nums font-black" style={{ color: 'var(--color-primary)' }}>
                   {effectiveTicketConfig.numberPrefix}
                   {lastEmittedNotification.formattedNumber}
                 </span>
                 {lastEmittedNotification.verificationCode && (
-                  <span className="text-[11px] font-mono bg-amber-100 px-2 py-0.5 rounded text-amber-900">
+                  <span className="clay-badge-primary text-[11px] font-mono px-2 py-0.5">
                     {lastEmittedNotification.verificationCode}
                   </span>
                 )}
               </p>
-              <p className="text-amber-800 text-xs truncate">
-                Participante: <strong className="text-amber-950">{lastEmittedNotification.nombre}</strong>
+              <p className="text-[#7C6E65] text-xs truncate">
+                Participante: <strong className="text-[var(--text-main)]">{lastEmittedNotification.nombre}</strong>
               </p>
             </div>
           </div>
@@ -489,7 +491,7 @@ export default function TicketsView({
             <button
               type="button"
               onClick={() => setVerifyModalTicket(lastEmittedNotification)}
-              className="min-h-9 px-3 py-1.5 bg-[#25D366] hover:bg-[#1ebe5d] text-white rounded-xl text-xs font-black cursor-pointer shadow-xs inline-flex items-center gap-1.5"
+              className="min-h-9 px-3.5 py-1.5 bg-[#25D366] hover:bg-[#1ebe5d] text-white rounded-full text-xs font-extrabold cursor-pointer shadow-xs inline-flex items-center gap-1.5"
             >
               <i className="fa-brands fa-whatsapp text-sm" aria-hidden="true" />
               <span>WhatsApp</span>
@@ -497,16 +499,16 @@ export default function TicketsView({
             <button
               type="button"
               onClick={() => downloadTicketPDF(lastEmittedNotification, effectiveTicketConfig)}
-              className="min-h-9 px-3 py-1.5 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 rounded-xl text-xs font-bold cursor-pointer inline-flex items-center gap-1"
+              className="clay-btn-neutral min-h-9 px-3 py-1.5 text-xs font-bold cursor-pointer inline-flex items-center gap-1"
             >
-              <i className="fa-solid fa-file-pdf text-red-600" aria-hidden="true" />
+              <i className="fa-solid fa-file-pdf text-rose-500" aria-hidden="true" />
               <span>PDF</span>
             </button>
             <button
               type="button"
               onClick={() => setLastEmittedNotification(null)}
               aria-label="Cerrar aviso de boleto emitido"
-              className="min-h-9 min-w-9 text-slate-400 hover:text-slate-700 rounded-lg text-xs cursor-pointer flex items-center justify-center"
+              className="min-h-9 min-w-9 text-[#A6978D] hover:text-[var(--text-main)] rounded-full text-xs cursor-pointer flex items-center justify-center"
             >
               ✕
             </button>

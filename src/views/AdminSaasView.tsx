@@ -235,12 +235,12 @@ export default function AdminSaasView({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
+          <h1 className="text-xl sm:text-3xl font-extrabold text-[var(--text-main)]">
             Equipo, Seguridad y SaaS
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Empresa: <strong className="text-slate-800">{currentUser.tenantName}</strong> • Rol:{' '}
-            <span className="uppercase font-bold text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+          <p className="text-xs sm:text-sm text-[#7C6E65] mt-0.5">
+            Empresa: <strong className="text-[var(--text-main)]">{currentUser.tenantName}</strong> • Rol:{' '}
+            <span className="clay-badge-primary uppercase text-[11px] px-2.5 py-0.5">
               {currentUser.role}
             </span>
           </p>
@@ -249,7 +249,7 @@ export default function AdminSaasView({
         <div
           role="tablist"
           aria-label="Secciones de administración"
-          className="flex items-center gap-1 bg-white p-1 rounded-2xl border border-slate-200 shadow-xs overflow-x-auto max-w-full"
+          className="clay-card-sm flex items-center gap-1 p-1.5 overflow-x-auto max-w-full"
         >
           {[
             { id: 'team', label: 'Equipo', icon: 'fa-solid fa-users', show: true },
@@ -267,10 +267,17 @@ export default function AdminSaasView({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setSection(tab.id as any)}
-                  className={`min-h-9 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-                    active ? 'text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
+                  className={`min-h-9 px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                    active ? 'text-white' : 'text-[#6B5D54] hover:bg-[var(--color-primary-soft)] hover:text-[var(--text-main)]'
                   }`}
-                  style={{ backgroundColor: active ? customization.primaryColor : 'transparent' }}
+                  style={
+                    active
+                      ? {
+                          backgroundColor: 'var(--color-primary)',
+                          boxShadow: '0 4px 12px -2px var(--color-primary-shadow)',
+                        }
+                      : undefined
+                  }
                 >
                   <i className={`${tab.icon} text-xs`} aria-hidden="true" />
                   <span>{tab.label}</span>

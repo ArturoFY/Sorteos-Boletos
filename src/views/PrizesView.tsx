@@ -99,8 +99,8 @@ export default function PrizesView({ prizes, setPrizes, winners = [], customizat
     <div className="w-full">
       <div className="flex items-center justify-between mb-4 sm:mb-6 gap-3">
         <div className="min-w-0">
-          <h2 className="text-xl sm:text-3xl font-extrabold text-gray-800 truncate">Premios y Stock</h2>
-          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+          <h2 className="text-xl sm:text-3xl font-extrabold text-[var(--text-main)] truncate">Premios y Stock</h2>
+          <p className="text-xs sm:text-sm text-[#7C6E65] mt-0.5">
             Configura los premios y cuántas unidades se sortearán.
           </p>
         </div>
@@ -109,8 +109,7 @@ export default function PrizesView({ prizes, setPrizes, winners = [], customizat
             <button
               type="button"
               onClick={onNextStep}
-              className="flex items-center gap-1.5 px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer whitespace-nowrap"
-              style={{ backgroundColor: customization.primaryColor }}
+              className="clay-btn-primary flex items-center gap-1.5 px-3.5 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm cursor-pointer whitespace-nowrap"
             >
               <span>Ir al Sorteo</span>
               <i className="fa-solid fa-play text-[11px]" aria-hidden="true" />
@@ -119,50 +118,50 @@ export default function PrizesView({ prizes, setPrizes, winners = [], customizat
         </div>
       </div>
 
-      {/* Horizontal 3-column KPI Summary Bar on Mobile, Tablet & Desktop */}
+      {/* Horizontal 3-column KPI Summary Bar (Soft Clay + Circular Pastel Icons) */}
       {prizes.length > 0 && (
         <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-5">
-          <div className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row items-center sm:items-center gap-1.5 sm:gap-3 text-center sm:text-left">
-            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center bg-indigo-50 text-indigo-600 shrink-0">
+          <div className="clay-card-sm p-2.5 sm:p-4 flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left">
+            <div className="clay-icon-circle w-9 h-9 sm:w-11 sm:h-11 shrink-0">
               <i className="fa-solid fa-gift text-sm sm:text-base" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <div className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase leading-tight truncate">
+              <div className="text-[10px] sm:text-xs font-bold text-[#7C6E65] uppercase leading-tight truncate">
                 <span className="sm:hidden">Tipos</span>
                 <span className="hidden sm:inline">Tipos de Premio</span>
               </div>
-              <div className="text-lg sm:text-xl font-black text-slate-800 tabular-nums leading-tight mt-0.5">
+              <div className="text-lg sm:text-xl font-black text-[var(--text-main)] tabular-nums leading-tight mt-0.5">
                 {prizes.length}
               </div>
             </div>
           </div>
 
-          <div className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row items-center sm:items-center gap-1.5 sm:gap-3 text-center sm:text-left">
-            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center bg-emerald-50 text-emerald-600 shrink-0">
+          <div className="clay-card-sm p-2.5 sm:p-4 flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left">
+            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center bg-emerald-50 text-emerald-600 shrink-0">
               <i className="fa-solid fa-boxes-stacked text-sm sm:text-base" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <div className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase leading-tight truncate">
+              <div className="text-[10px] sm:text-xs font-bold text-[#7C6E65] uppercase leading-tight truncate">
                 <span className="sm:hidden">Disponibles</span>
                 <span className="hidden sm:inline">Unidades Disponibles</span>
               </div>
               <div className="text-lg sm:text-xl font-black text-emerald-700 tabular-nums leading-tight mt-0.5">
                 {Math.max(0, totalUnits - totalAwarded)}{' '}
-                <span className="text-xs sm:text-sm font-normal text-slate-400">/ {totalUnits}</span>
+                <span className="text-xs sm:text-sm font-normal text-[#A6978D]">/ {totalUnits}</span>
               </div>
             </div>
           </div>
 
-          <div className="bg-white p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row items-center sm:items-center gap-1.5 sm:gap-3 text-center sm:text-left">
-            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center bg-amber-50 text-amber-600 shrink-0">
+          <div className="clay-card-sm p-2.5 sm:p-4 flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left">
+            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center bg-amber-50 text-amber-600 shrink-0">
               <i className="fa-solid fa-circle-check text-sm sm:text-base" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <div className="text-[10px] sm:text-xs font-bold text-slate-400 uppercase leading-tight truncate">
+              <div className="text-[10px] sm:text-xs font-bold text-[#7C6E65] uppercase leading-tight truncate">
                 <span className="sm:hidden">Entregados</span>
                 <span className="hidden sm:inline">Premios Entregados</span>
               </div>
-              <div className="text-lg sm:text-xl font-black text-slate-800 tabular-nums leading-tight mt-0.5">
+              <div className="text-lg sm:text-xl font-black text-[var(--text-main)] tabular-nums leading-tight mt-0.5">
                 {totalAwarded}
               </div>
             </div>
@@ -173,10 +172,10 @@ export default function PrizesView({ prizes, setPrizes, winners = [], customizat
       {/* Quick Add Prize Form */}
       <form
         onSubmit={handleCreatePrize}
-        className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 mb-6 flex flex-col sm:flex-row items-stretch sm:items-end gap-4"
+        className="clay-card p-5 mb-6 flex flex-col sm:flex-row items-stretch sm:items-end gap-4"
       >
         <div className="flex-1">
-          <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+          <label className="block text-xs font-bold text-[#6B5D54] uppercase tracking-wider mb-1.5">
             Nombre del Premio
           </label>
           <input
@@ -184,13 +183,12 @@ export default function PrizesView({ prizes, setPrizes, winners = [], customizat
             value={newPrizeName}
             onChange={(e) => setNewPrizeName(e.target.value)}
             placeholder="Ej. Canasta Navideña, Televisor 55'', Vale de Consumo..."
-            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 text-sm text-slate-800"
-            style={{ '--tw-ring-color': customization.primaryColor } as React.CSSProperties}
+            className="clay-input w-full px-4 py-2.5 text-sm font-medium"
           />
         </div>
 
         <div className="w-full sm:w-36">
-          <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+          <label className="block text-xs font-bold text-[#6B5D54] uppercase tracking-wider mb-1.5">
             Cantidad (Stock)
           </label>
           <input
@@ -199,32 +197,32 @@ export default function PrizesView({ prizes, setPrizes, winners = [], customizat
             max={999}
             value={newPrizeQty}
             onChange={(e) => setNewPrizeQty(Math.max(1, parseInt(e.target.value) || 1))}
-            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 text-sm font-bold text-slate-800 text-center"
-            style={{ '--tw-ring-color': customization.primaryColor } as React.CSSProperties}
+            className="clay-input w-full px-4 py-2.5 text-sm font-bold text-center"
           />
         </div>
 
         <button
           type="submit"
-          className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-white font-bold transition-colors shadow-xs cursor-pointer"
-          style={{ backgroundColor: customization.primaryColor }}
+          className="clay-btn-primary flex items-center justify-center gap-2 px-5 py-2.5 text-sm cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>Añadir Premio</span>
         </button>
       </form>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      <div className="clay-card overflow-hidden">
         {prizes.length === 0 ? (
           <div className="p-12 text-center flex flex-col items-center">
-            <Gift className="w-16 h-16 text-gray-300 mb-4" />
-            <h3 className="text-lg font-medium text-gray-900">No hay premios registrados</h3>
-            <p className="text-gray-500 mt-1 text-sm">
+            <div className="clay-icon-circle w-16 h-16 mb-4">
+              <Gift className="w-8 h-8" />
+            </div>
+            <h3 className="text-lg font-bold text-[var(--text-main)]">No hay premios registrados</h3>
+            <p className="text-[#7C6E65] mt-1 text-sm">
               Usa el formulario superior para añadir tus premios y definir su stock.
             </p>
           </div>
         ) : (
-          <ul className="divide-y divide-gray-100">
+          <ul className="divide-y divide-[#F7F0EA]">
             {prizes.map(prize => {
               const totalQty = Math.max(1, prize.quantity ?? 1);
               const awarded = awardedCounts[prize.id] || 0;
@@ -232,39 +230,39 @@ export default function PrizesView({ prizes, setPrizes, winners = [], customizat
               const isDepleted = remaining === 0;
 
               return (
-                <li key={prize.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-gray-50/80 transition-colors">
+                <li key={prize.id} className="clay-row-hover p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   {editingId === prize.id ? (
                     <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                       <input
                         type="text"
                         value={editName}
                         onChange={(e) => setEditName(e.target.value)}
-                        className="flex-1 px-4 py-2 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 text-sm"
-                        style={{ '--tw-ring-color': customization.primaryColor } as React.CSSProperties}
+                        className="clay-input flex-1 px-4 py-2 text-sm"
                         autoFocus
                         onKeyDown={(e) => e.key === 'Enter' && handleSave(prize.id)}
                       />
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-500">Stock:</span>
+                        <span className="text-xs font-semibold text-[#7C6E65]">Stock:</span>
                         <input
                           type="number"
                           min={Math.max(1, awarded)}
                           max={999}
                           value={editQuantity}
                           onChange={(e) => setEditQuantity(Math.max(1, parseInt(e.target.value) || 1))}
-                          className="w-24 px-3 py-2 rounded-xl border border-gray-300 text-center font-bold text-sm"
+                          className="clay-input w-24 px-3 py-2 text-center font-bold text-sm"
                           onKeyDown={(e) => e.key === 'Enter' && handleSave(prize.id)}
                         />
                         <button
+                          type="button"
                           onClick={() => handleSave(prize.id)}
-                          className="px-4 py-2 rounded-xl text-white font-bold text-sm cursor-pointer"
-                          style={{ backgroundColor: customization.primaryColor }}
+                          className="clay-btn-primary px-4 py-2 text-sm cursor-pointer"
                         >
                           Guardar
                         </button>
                         <button
+                          type="button"
                           onClick={() => setEditingId(null)}
-                          className="px-3 py-2 rounded-xl border border-slate-200 text-slate-600 text-sm hover:bg-slate-100 cursor-pointer"
+                          className="clay-btn-neutral px-3 py-2 text-sm cursor-pointer"
                         >
                           Cancelar
                         </button>
@@ -272,32 +270,32 @@ export default function PrizesView({ prizes, setPrizes, winners = [], customizat
                     </div>
                   ) : (
                     <>
-                      <div className="flex-1 flex items-center gap-4 min-w-0">
+                      <div className="flex-1 flex items-center gap-3.5 min-w-0">
                         <div
-                          className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 font-bold"
+                          className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 font-bold"
                           style={{
-                            backgroundColor: isDepleted ? '#f1f5f9' : `${customization.primaryColor}18`,
-                            color: isDepleted ? '#94a3b8' : customization.primaryColor
+                            backgroundColor: isDepleted ? '#FAF6F3' : 'var(--color-primary-soft)',
+                            color: isDepleted ? '#A6978D' : 'var(--color-primary)',
                           }}
                         >
                           <Gift className="w-5 h-5" />
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className={`text-lg font-bold truncate ${isDepleted ? 'text-slate-400 line-through' : 'text-slate-800'}`}>
+                            <span className={`text-base sm:text-lg font-extrabold truncate ${isDepleted ? 'text-[#A6978D] line-through' : 'text-[var(--text-main)]'}`}>
                               {prize.name}
                             </span>
                             {isDepleted ? (
-                              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-500">
+                              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#FAF6F3] text-[#7C6E65] border border-[#F0E6DF]">
                                 Agotado ({awarded}/{totalQty})
                               </span>
                             ) : (
-                              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              <span className="clay-badge-mint px-2.5 py-0.5 text-xs">
                                 {remaining} {remaining === 1 ? 'disponible' : 'disponibles'} {totalQty > 1 ? `(de ${totalQty})` : ''}
                               </span>
                             )}
                             {awarded > 0 && !isDepleted && (
-                              <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700">
+                              <span className="clay-badge-primary px-2.5 py-0.5 text-xs">
                                 {awarded} {awarded === 1 ? 'entregado' : 'entregados'}
                               </span>
                             )}
@@ -307,23 +305,23 @@ export default function PrizesView({ prizes, setPrizes, winners = [], customizat
 
                       <div className="flex items-center justify-end gap-2 shrink-0">
                         {/* Quick stock stepper */}
-                        <div className="flex items-center border border-slate-200 rounded-xl bg-white overflow-hidden mr-2">
+                        <div className="flex items-center border border-[#F0E6DF] rounded-full bg-[#FAF6F3] overflow-hidden mr-1">
                           <button
                             type="button"
                             onClick={() => handleAdjustQuantity(prize.id, -1)}
                             disabled={totalQty <= Math.max(1, awarded)}
-                            className="p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                            className="p-2 text-[#6B5D54] hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                             title="Reducir stock"
                           >
                             <Minus className="w-3.5 h-3.5" />
                           </button>
-                          <span className="px-3 text-xs font-bold text-slate-700 tabular-nums" title="Stock total configurado">
+                          <span className="px-3 text-xs font-bold text-[var(--text-main)] tabular-nums" title="Stock total configurado">
                             {totalQty} u.
                           </span>
                           <button
                             type="button"
                             onClick={() => handleAdjustQuantity(prize.id, 1)}
-                            className="p-2 text-slate-500 hover:bg-slate-100 transition-colors cursor-pointer"
+                            className="p-2 text-[#6B5D54] hover:bg-white cursor-pointer"
                             title="Aumentar stock"
                           >
                             <Plus className="w-3.5 h-3.5" />
@@ -331,15 +329,17 @@ export default function PrizesView({ prizes, setPrizes, winners = [], customizat
                         </div>
 
                         <button
+                          type="button"
                           onClick={() => handleStartEdit(prize)}
-                          className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+                          className="p-2 text-[#7C6E65] hover:text-[var(--text-main)] hover:bg-[#FAF6F3] rounded-full cursor-pointer"
                           title="Editar premio"
                         >
                           <Edit2 className="w-4 h-4" />
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleDelete(prize.id)}
-                          className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                          className="p-2 text-rose-400 hover:text-rose-600 hover:bg-rose-50 rounded-full cursor-pointer"
                           title="Eliminar premio"
                         >
                           <Trash2 className="w-4 h-4" />
