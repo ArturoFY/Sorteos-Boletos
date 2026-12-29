@@ -1,7 +1,6 @@
 import React, { useCallback, useState, useMemo, useDeferredValue } from 'react';
 import { useDropzone } from 'react-dropzone';
 import Papa from 'papaparse';
-import * as XLSX from 'xlsx';
 import { Participant, RaffleConfig, Customization } from '../types';
 import { 
   UploadCloud, 
@@ -50,7 +49,7 @@ export default function ParticipantsView({
   const [showOnlyDuplicates, setShowOnlyDuplicates] = useState(false);
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(50);
+  const [itemsPerPage, setItemsPerPage] = useState(25);
 
   // Edit state
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -281,8 +280,9 @@ export default function ParticipantsView({
       });
     } else if (file.name.endsWith('.xlsx') || file.name.endsWith('.xls')) {
       const reader = new FileReader();
-      reader.onload = (e) => {
+      reader.onload = async (e) => {
         try {
+          const XLSX = await import('xlsx');
           const data = new Uint8Array(e.target?.result as ArrayBuffer);
           const workbook = XLSX.read(data, { type: 'array' });
           const firstSheetName = workbook.SheetNames[0];

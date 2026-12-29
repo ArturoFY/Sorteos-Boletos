@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import http from 'http';
 import path from 'path';
+import zlib from 'zlib';
 import { fileURLToPath } from 'url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { createApiRouter } from './server/api.ts';
@@ -95,6 +96,29 @@ async function startServer() {
   });
 
   app.use(express.json({ limit: '25mb' }));
+
+  // Lightweight gzip compression for JSON API payloads (> 2 KB)
+  app.use('/api', (req, res, next) => {
+    const acceptEncoding = String(req.headers['accept-encoding'] || '');
+    if (!acceptEncoding.includes('gzip')) {
+      next();
+      return;
+    }
+    const origJson = res.json.bind(res);
+    res.json = ((body: any) => {
+      const jsonStr = JSON.stringify(body);
+      if (jsonStr.length < 2048) {
+        return origJson(body);
+      }
+      const compressed = zlib.gzipSync(jsonStr, { level: 6 });
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Content-Length', String(compressed.length));
+      return res.send(compressed);
+    }) as any;
+    next();
+  });
 
   // Mount REST API (auth, sessions, tickets, settings, health)
   app.use('/api', createApiRouter());

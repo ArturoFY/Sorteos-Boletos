@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useDeferredValue, useMemo, useState } from 'react';
 import {
   Search,
   Download,
@@ -10,6 +10,8 @@ import {
   CheckCircle2,
   Clock,
   FileText,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { Ticket, TicketConfig } from '../../types/ticket';
 import { downloadTicketImage, downloadTicketPDF } from '../../utils/ticketCanvas';
@@ -36,25 +38,38 @@ export const TicketHistory: React.FC<TicketHistoryProps> = ({
   canClearAll = true,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
+  const deferredSearchTerm = useDeferredValue(searchTerm);
   const [filterStatus, setFilterStatus] = useState<'all' | 'delivered' | 'issued'>('all');
   const [confirmClear, setConfirmClear] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(25);
 
-  const filtered = tickets.filter((t) => {
-    const term = searchTerm.toLowerCase().trim();
-    const matchesSearch =
-      !term ||
-      t.nombre.toLowerCase().includes(term) ||
-      t.telefono.includes(term) ||
-      t.formattedNumber.includes(term) ||
-      (t.verificationCode || '').toLowerCase().includes(term);
+  const filtered = useMemo(() => {
+    const term = deferredSearchTerm.toLowerCase().trim();
+    return tickets.filter((t) => {
+      const matchesSearch =
+        !term ||
+        t.nombre.toLowerCase().includes(term) ||
+        t.telefono.includes(term) ||
+        t.formattedNumber.includes(term) ||
+        (t.verificationCode || '').toLowerCase().includes(term);
 
-    const matchesStatus =
-      filterStatus === 'all' ||
-      (filterStatus === 'delivered' && t.status === 'delivered') ||
-      (filterStatus === 'issued' && t.status !== 'delivered');
+      const matchesStatus =
+        filterStatus === 'all' ||
+        (filterStatus === 'delivered' && t.status === 'delivered') ||
+        (filterStatus === 'issued' && t.status !== 'delivered');
 
-    return matchesSearch && matchesStatus;
-  });
+      return matchesSearch && matchesStatus;
+    });
+  }, [tickets, deferredSearchTerm, filterStatus]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / itemsPerPage));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * itemsPerPage;
+  const paginatedTickets = useMemo(
+    () => filtered.slice(startIndex, startIndex + itemsPerPage),
+    [filtered, startIndex, itemsPerPage]
+  );
 
   const handleDownloadPNG = async (ticket: Ticket) => {
     await downloadTicketImage(ticket, config);
@@ -213,9 +228,9 @@ export const TicketHistory: React.FC<TicketHistoryProps> = ({
         </div>
       ) : (
         <>
-          {/* Mobile Cards View */}
+          {/* Mobile Cards View (Paginated: max 25 items in DOM) */}
           <div className="md:hidden space-y-2.5 max-h-[520px] overflow-y-auto pr-0.5">
-            {filtered.map((ticket) => (
+            {paginatedTickets.map((ticket) => (
               <article
                 key={ticket.id}
                 className="p-3.5 rounded-2xl border border-[#F0E6DF] bg-[#FAF6F3]/60 flex flex-col gap-2.5"
@@ -268,7 +283,7 @@ export const TicketHistory: React.FC<TicketHistoryProps> = ({
             ))}
           </div>
 
-          {/* Tablet / Desktop Table View (no harsh lines, warm hover) */}
+          {/* Tablet / Desktop Table View (Paginated: max 25 rows in DOM) */}
           <div
             role="region"
             aria-label="Tabla de boletos emitidos"
@@ -287,7 +302,7 @@ export const TicketHistory: React.FC<TicketHistoryProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F7F0EA] font-sans">
-                {filtered.map((ticket) => (
+                {paginatedTickets.map((ticket) => (
                   <tr key={ticket.id} className="clay-row-hover">
                     <td className="py-3 px-4 whitespace-nowrap">
                       <span className="clay-badge-primary font-mono tabular-nums px-2.5 py-0.5 text-xs">
@@ -345,6 +360,59 @@ export const TicketHistory: React.FC<TicketHistoryProps> = ({
                 ))}
               </tbody>
             </table>
+          </div>
+
+          {/* Pagination Footer */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-[#7C6E65]">
+            <div className="flex items-center gap-2">
+              <span className="tabular-nums">
+                Mostrando <strong className="text-[var(--text-main)]">{startIndex + 1}</strong>–
+                <strong className="text-[var(--text-main)]">
+                  {Math.min(startIndex + itemsPerPage, filtered.length)}
+                </strong>{' '}
+                de <strong className="text-[var(--text-main)]">{filtered.length}</strong>
+              </span>
+              <select
+                aria-label="Boletos por página"
+                value={itemsPerPage}
+                onChange={(e) => {
+                  setItemsPerPage(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="clay-input px-2 py-1 text-xs font-bold cursor-pointer"
+              >
+                <option value={15}>15 / pág.</option>
+                <option value={25}>25 / pág.</option>
+                <option value={50}>50 / pág.</option>
+                <option value={100}>100 / pág.</option>
+              </select>
+            </div>
+
+            {totalPages > 1 && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={safePage <= 1}
+                  className="clay-btn-neutral min-h-8 px-2.5 py-1 text-xs inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Anterior</span>
+                </button>
+                <span className="px-2 font-mono font-bold text-[var(--text-main)] tabular-nums">
+                  {safePage} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={safePage >= totalPages}
+                  className="clay-btn-neutral min-h-8 px-2.5 py-1 text-xs inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                >
+                  <span className="hidden sm:inline">Siguiente</span>
+                  <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            )}
           </div>
         </>
       )}

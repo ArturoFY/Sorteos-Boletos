@@ -21,6 +21,8 @@ db.exec(`
   PRAGMA synchronous = NORMAL;
   PRAGMA foreign_keys = ON;
   PRAGMA busy_timeout = 5000;
+  PRAGMA temp_store = MEMORY;
+  PRAGMA cache_size = -16000;
 `);
 
 // Core tables
@@ -99,8 +101,12 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS idx_tickets_session ON tickets(session_id, ticket_number DESC);
+  CREATE INDEX IF NOT EXISTS idx_tickets_session_created_by ON tickets(session_id, created_by, ticket_number DESC);
+  CREATE INDEX IF NOT EXISTS idx_tickets_session_status ON tickets(session_id, status);
   CREATE INDEX IF NOT EXISTS idx_tickets_tenant ON tickets(tenant_id);
   CREATE INDEX IF NOT EXISTS idx_tickets_verification ON tickets(verification_code);
+  CREATE INDEX IF NOT EXISTS idx_raffle_sessions_tenant_updated ON raffle_sessions(tenant_id, updated_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_users_tenant_active ON users(tenant_id, active);
 
   CREATE TABLE IF NOT EXISTS login_audit_logs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -113,6 +119,7 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS idx_login_audit_created ON login_audit_logs(created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_login_audit_tenant_created ON login_audit_logs(tenant_id, created_at DESC);
 `);
 
 function tableHasColumn(tableName: string, columnName: string): boolean {
