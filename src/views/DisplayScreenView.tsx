@@ -30,8 +30,6 @@ interface DisplayScreenViewProps {
   onExit: () => void;
 }
 
-const TV_THEME_STORAGE_KEY = 'sorteoflow_tv_stage_theme';
-
 export default function DisplayScreenView({
   roomCode,
   defaultCustomization,
@@ -42,13 +40,7 @@ export default function DisplayScreenView({
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showWinnersDrawer, setShowWinnersDrawer] = useState(false);
-  const [stageTheme, setStageTheme] = useState<'day' | 'night'>(() => {
-    try {
-      return localStorage.getItem(TV_THEME_STORAGE_KEY) === 'night' ? 'night' : 'day';
-    } catch {
-      return 'day';
-    }
-  });
+  const [stageTheme, setStageTheme] = useState<'day' | 'night'>('day');
 
   const prevPhaseRef = useRef<string>('idle');
   const prevCountdownRef = useRef<number>(0);
@@ -56,15 +48,7 @@ export default function DisplayScreenView({
   const prevWinnerSeedRef = useRef<string>('');
 
   const toggleStageTheme = () => {
-    setStageTheme((prev) => {
-      const next = prev === 'day' ? 'night' : 'day';
-      try {
-        localStorage.setItem(TV_THEME_STORAGE_KEY, next);
-      } catch {
-        // Ignore storage errors
-      }
-      return next;
-    });
+    setStageTheme((prev) => (prev === 'day' ? 'night' : 'day'));
   };
 
   useEffect(() => {
@@ -183,8 +167,8 @@ export default function DisplayScreenView({
     ? {
         backgroundColor: brandBg,
         backgroundImage: isWinnerPhase
-          ? `radial-gradient(circle at 50% 18%, rgba(255, 215, 0, 0.42) 0%, transparent 55%), radial-gradient(circle at 12% 85%, ${primary}38 0%, transparent 48%), radial-gradient(circle at 88% 85%, ${secondary}55 0%, transparent 48%), linear-gradient(160deg, #FFFFFF 0%, ${brandBg} 55%, ${primary}1A 100%)`
-          : `radial-gradient(circle at 15% 18%, ${primary}30 0%, transparent 46%), radial-gradient(circle at 86% 20%, ${secondary}50 0%, transparent 48%), radial-gradient(circle at 50% 95%, ${primary}22 0%, transparent 55%), linear-gradient(160deg, #FFFFFF 0%, ${brandBg} 60%, ${secondary}24 100%)`,
+          ? `radial-gradient(circle at 50% 15%, rgba(255, 215, 0, 0.32) 0%, transparent 52%), radial-gradient(circle at 12% 85%, ${primary}22 0%, transparent 45%), radial-gradient(circle at 88% 85%, ${secondary}35 0%, transparent 45%)`
+          : `radial-gradient(circle at 14% 16%, ${primary}1E 0%, transparent 45%), radial-gradient(circle at 86% 20%, ${secondary}30 0%, transparent 48%)`,
         color: brandText,
         fontFamily: activeCustomization.fontFamily,
       }
@@ -492,7 +476,7 @@ export default function DisplayScreenView({
                 )}
 
                 <div
-                  className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-widest mb-3 border"
+                  className="inline-flex items-center gap-2 px-5 py-1.5 rounded-full text-sm sm:text-base font-extrabold uppercase tracking-widest mb-3 border"
                   style={
                     isDay
                       ? {
@@ -507,12 +491,12 @@ export default function DisplayScreenView({
                         }
                   }
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Sparkles className="w-4 h-4" />
                   <span>Próximo Sorteo en Vivo</span>
                 </div>
 
                 <h2
-                  className={`text-[clamp(2rem,5vw,3.75rem)] font-black tracking-tight leading-tight mb-4 break-words ${
+                  className={`text-[clamp(2.5rem,6vw,4.75rem)] font-black tracking-tight leading-tight mb-4 break-words ${
                     isDay ? 'text-slate-900' : 'text-white'
                   }`}
                 >
@@ -521,7 +505,7 @@ export default function DisplayScreenView({
 
                 {liveState.selectedPrize ? (
                   <div
-                    className="max-w-3xl mx-auto mt-3 p-5 sm:p-6 rounded-2xl border"
+                    className="max-w-4xl mx-auto mt-3 p-5 sm:p-7 rounded-2xl border"
                     style={
                       isDay
                         ? {
@@ -535,24 +519,24 @@ export default function DisplayScreenView({
                     }
                   >
                     <div
-                      className="text-xs font-bold uppercase tracking-widest mb-1"
+                      className="text-sm sm:text-base font-bold uppercase tracking-widest mb-1.5"
                       style={{ color: isDay ? primary : '#FCD34D' }}
                     >
                       Premio en Juego
                     </div>
                     <div
-                      className={`flex items-center justify-center gap-3 text-[clamp(1.5rem,3.5vw,2.75rem)] font-black leading-tight break-words ${
+                      className={`flex items-center justify-center gap-3 text-[clamp(2rem,4.5vw,3.75rem)] font-black leading-tight break-words ${
                         isDay ? 'text-slate-900' : 'text-white'
                       }`}
                     >
                       <Gift
-                        className="w-7 h-7 sm:w-9 sm:h-9 shrink-0"
+                        className="w-8 h-8 sm:w-11 sm:h-11 shrink-0"
                         style={{ color: isDay ? primary : '#FCD34D' }}
                       />
                       <span className="break-words min-w-0">{liveState.selectedPrize.name}</span>
                     </div>
                     <div
-                      className={`mt-2 text-xs sm:text-sm font-bold ${
+                      className={`mt-2 text-sm sm:text-lg font-bold ${
                         isDay ? 'text-emerald-700' : 'text-emerald-300'
                       }`}
                     >
@@ -564,21 +548,21 @@ export default function DisplayScreenView({
                   </div>
                 ) : null}
 
-                <div className="grid grid-cols-3 gap-3 sm:gap-5 max-w-2xl mx-auto mt-6">
+                <div className="grid grid-cols-3 gap-3 sm:gap-5 max-w-3xl mx-auto mt-6">
                   <div
-                    className={`p-3.5 sm:p-5 rounded-2xl border ${
+                    className={`p-4 sm:p-6 rounded-2xl border ${
                       isDay ? 'bg-slate-50 border-slate-200/80' : 'bg-white/6 border-white/10'
                     }`}
                   >
                     <div
-                      className={`text-2xl sm:text-4xl font-black tabular-nums ${
+                      className={`text-3xl sm:text-5xl font-black tabular-nums ${
                         isDay ? 'text-slate-900' : 'text-white'
                       }`}
                     >
                       {liveState.availablePoolCount}
                     </div>
                     <div
-                      className={`text-[11px] sm:text-xs font-bold uppercase mt-0.5 ${
+                      className={`text-xs sm:text-sm font-bold uppercase mt-1 ${
                         isDay ? 'text-slate-500' : 'text-slate-400'
                       }`}
                     >
@@ -586,18 +570,18 @@ export default function DisplayScreenView({
                     </div>
                   </div>
                   <div
-                    className={`p-3.5 sm:p-5 rounded-2xl border ${
+                    className={`p-4 sm:p-6 rounded-2xl border ${
                       isDay ? 'bg-slate-50 border-slate-200/80' : 'bg-white/6 border-white/10'
                     }`}
                   >
                     <div
-                      className="text-2xl sm:text-4xl font-black tabular-nums"
+                      className="text-3xl sm:text-5xl font-black tabular-nums"
                       style={{ color: isDay ? primary : '#FCD34D' }}
                     >
                       {liveState.totalRemainingPrizes}
                     </div>
                     <div
-                      className={`text-[11px] sm:text-xs font-bold uppercase mt-0.5 ${
+                      className={`text-xs sm:text-sm font-bold uppercase mt-1 ${
                         isDay ? 'text-slate-500' : 'text-slate-400'
                       }`}
                     >
@@ -605,19 +589,19 @@ export default function DisplayScreenView({
                     </div>
                   </div>
                   <div
-                    className={`p-3.5 sm:p-5 rounded-2xl border ${
+                    className={`p-4 sm:p-6 rounded-2xl border ${
                       isDay ? 'bg-slate-50 border-slate-200/80' : 'bg-white/6 border-white/10'
                     }`}
                   >
                     <div
-                      className={`text-2xl sm:text-4xl font-black tabular-nums ${
+                      className={`text-3xl sm:text-5xl font-black tabular-nums ${
                         isDay ? 'text-emerald-600' : 'text-emerald-300'
                       }`}
                     >
                       {recentWinners.length}
                     </div>
                     <div
-                      className={`text-[11px] sm:text-xs font-bold uppercase mt-0.5 ${
+                      className={`text-xs sm:text-sm font-bold uppercase mt-1 ${
                         isDay ? 'text-slate-500' : 'text-slate-400'
                       }`}
                     >
@@ -630,10 +614,10 @@ export default function DisplayScreenView({
 
             {/* COUNTDOWN PHASE */}
             {liveState.phase === 'countdown' && (
-              <div className="w-full py-8 flex flex-col items-center justify-center">
+              <div className="w-full py-6 flex flex-col items-center justify-center">
                 {liveState.selectedPrize && (
                   <div
-                    className={`mb-8 inline-flex items-center gap-3 px-6 py-2.5 rounded-full border font-bold text-sm sm:text-lg max-w-full shadow-lg ${
+                    className={`mb-8 inline-flex items-center gap-3 px-7 py-3 rounded-full border font-bold text-lg sm:text-2xl max-w-full shadow-lg ${
                       isDay
                         ? 'bg-white border-slate-200 text-slate-800'
                         : 'bg-white/10 border-white/20 text-white'
@@ -643,11 +627,11 @@ export default function DisplayScreenView({
                       <img
                         src={liveState.selectedPrize.imageUrl}
                         alt={liveState.selectedPrize.name}
-                        className="w-9 h-9 rounded-lg object-cover shrink-0 bg-white p-0.5 border border-slate-200"
+                        className="w-10 h-10 rounded-lg object-cover shrink-0 bg-white p-0.5 border border-slate-200"
                       />
                     ) : (
                       <Gift
-                        className="w-5 h-5 shrink-0"
+                        className="w-6 h-6 shrink-0"
                         style={{ color: isDay ? primary : '#FCD34D' }}
                       />
                     )}
@@ -667,7 +651,7 @@ export default function DisplayScreenView({
                   initial={{ opacity: 0, scale: 0.35 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ type: 'spring', stiffness: 260, damping: 18 }}
-                  className="w-56 h-56 sm:w-72 sm:h-72 rounded-full flex items-center justify-center"
+                  className="w-64 h-64 sm:w-80 sm:h-80 rounded-full flex items-center justify-center"
                   style={
                     isDay
                       ? {
@@ -682,7 +666,7 @@ export default function DisplayScreenView({
                         }
                   }
                 >
-                  <span className="text-[clamp(6.5rem,18vw,11rem)] leading-none font-black tabular-nums text-white drop-shadow-[0_6px_20px_rgba(0,0,0,0.35)]">
+                  <span className="text-[clamp(7.5rem,22vw,13.5rem)] leading-none font-black tabular-nums text-white drop-shadow-[0_6px_20px_rgba(0,0,0,0.35)]">
                     {liveState.countdown}
                   </span>
                 </motion.div>
@@ -697,7 +681,7 @@ export default function DisplayScreenView({
               <div className="w-full flex flex-col items-center">
                 {/* Prize Showcase Pill */}
                 <div
-                  className={`mb-5 inline-flex items-center gap-3 px-5 sm:px-7 py-2.5 rounded-full border shadow-lg font-bold text-sm sm:text-lg max-w-full ${
+                  className={`mb-5 inline-flex items-center gap-3 px-6 sm:px-8 py-3 rounded-full border shadow-lg font-bold text-lg sm:text-2xl max-w-full ${
                     isDay
                       ? 'bg-white border-slate-200 text-slate-800'
                       : 'bg-white/10 border-white/20 text-white'
@@ -707,11 +691,11 @@ export default function DisplayScreenView({
                     <img
                       src={activePrizeImage}
                       alt="Premio"
-                      className="w-9 h-9 rounded-lg object-cover shrink-0 bg-white p-0.5 border border-slate-200"
+                      className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg object-cover shrink-0 bg-white p-0.5 border border-slate-200"
                     />
                   ) : (
                     <Gift
-                      className="w-5 h-5 shrink-0"
+                      className="w-6 h-6 sm:w-7 sm:h-7 shrink-0"
                       style={{ color: isDay ? primary : '#FCD34D' }}
                     />
                   )}
@@ -731,7 +715,7 @@ export default function DisplayScreenView({
                 {/* Phase Visual Emblem */}
                 {liveState.phase === 'raffling' && (
                   <div
-                    className="mb-5 inline-flex items-center gap-2.5 px-5 py-2 rounded-full border text-xs sm:text-sm font-black uppercase tracking-widest shadow-sm"
+                    className="mb-5 inline-flex items-center gap-2.5 px-6 py-2.5 rounded-full border text-sm sm:text-lg font-black uppercase tracking-widest shadow-sm"
                     style={
                       isDay
                         ? {
@@ -747,7 +731,7 @@ export default function DisplayScreenView({
                     }
                   >
                     <Loader2
-                      className="w-4 h-4 animate-spin"
+                      className="w-5 h-5 animate-spin"
                       style={{ color: isDay ? primary : '#FCD34D' }}
                     />
                     <span>Girando Ruleta en Vivo...</span>
@@ -860,7 +844,7 @@ export default function DisplayScreenView({
                     <motion.div
                       initial={{ scale: 0.8, opacity: 0 }}
                       animate={{ scale: 1, opacity: 1 }}
-                      className="inline-flex items-center gap-2 px-6 py-2 rounded-full text-xs sm:text-base font-black uppercase tracking-[0.2em] mb-6 shadow-lg"
+                      className="inline-flex items-center gap-2.5 px-7 py-2.5 rounded-full text-base sm:text-xl lg:text-2xl font-black uppercase tracking-[0.18em] mb-6 shadow-lg"
                       style={
                         isDay
                           ? {
@@ -875,15 +859,15 @@ export default function DisplayScreenView({
                             }
                       }
                     >
-                      <Sparkles className="w-4 h-4 sm:w-5 sm:h-5" />
+                      <Sparkles className="w-5 h-5 sm:w-6 sm:h-6" />
                       <span>★ ¡FELICIDADES AL GANADOR! ★</span>
-                      <Sparkles className="w-4 h-4 sm:w-5 sm:h-5" />
+                      <Sparkles className="w-5 h-5 sm:w-6 sm:h-6" />
                     </motion.div>
                   )}
 
                   {liveState.phase === 'al-agua' && (
                     <div
-                      className={`inline-block px-5 py-1.5 rounded-full text-xs sm:text-sm font-black uppercase tracking-widest mb-5 border ${
+                      className={`inline-block px-6 py-2 rounded-full text-base sm:text-xl font-black uppercase tracking-widest mb-5 border ${
                         isDay
                           ? 'bg-red-100 border-red-200 text-red-600'
                           : 'bg-red-500/20 border-red-400/40 text-red-300'
@@ -902,7 +886,7 @@ export default function DisplayScreenView({
                     if (fields.length === 0) {
                       return (
                         <div
-                          className={`text-[clamp(2.4rem,6.8vw,5.5rem)] font-black leading-[1.08] break-words ${
+                          className={`text-[clamp(3.25rem,9vw,7.5rem)] font-black leading-[1.06] break-words ${
                             isDay ? 'text-slate-900' : 'text-white'
                           }`}
                         >
@@ -914,7 +898,7 @@ export default function DisplayScreenView({
                     }
 
                     return (
-                      <div className="space-y-5">
+                      <div className="space-y-6">
                         {fields.map((field, idx) => (
                           <div
                             key={`${field.label}-${idx}`}
@@ -923,26 +907,26 @@ export default function DisplayScreenView({
                             }`}
                           >
                             <div
-                              className="text-xs sm:text-sm font-bold uppercase tracking-[0.2em] mb-1"
+                              className="text-sm sm:text-base lg:text-lg font-extrabold uppercase tracking-[0.2em] mb-1.5"
                               style={{
                                 color: isDay
                                   ? idx === 0
                                     ? primary
-                                    : '#7C6E65'
+                                    : '#64748B'
                                   : 'rgba(252,211,77,0.85)',
                               }}
                             >
                               {idx === 0 ? 'Participante' : field.label}
                             </div>
                             <div
-                              className={`font-black break-words max-w-full leading-[1.1] ${
+                              className={`font-black break-words max-w-full leading-[1.06] ${
                                 idx === 0
                                   ? isDay
-                                    ? 'text-[clamp(2.4rem,7vw,5.75rem)] text-slate-900'
-                                    : 'text-[clamp(2.4rem,7vw,5.75rem)] text-white drop-shadow-[0_6px_28px_rgba(255,215,0,0.35)]'
+                                    ? 'text-[clamp(3.25rem,9vw,7.5rem)] text-slate-900'
+                                    : 'text-[clamp(3.25rem,9vw,7.5rem)] text-white drop-shadow-[0_6px_28px_rgba(255,215,0,0.35)]'
                                   : isDay
-                                  ? 'text-[clamp(1.35rem,3vw,2.4rem)] text-slate-600'
-                                  : 'text-[clamp(1.35rem,3vw,2.4rem)] text-slate-200'
+                                  ? 'text-[clamp(1.85rem,4.2vw,3.4rem)] text-slate-700'
+                                  : 'text-[clamp(1.85rem,4.2vw,3.4rem)] text-slate-200'
                               }`}
                             >
                               {field.value || '-'}

@@ -347,41 +347,42 @@ export function renderSmartTvHtml(roomCode: string): string {
       padding: 8px;
     }
     .prize-label {
-      font-size: 12px;
+      font-size: 15px;
       text-transform: uppercase;
-      letter-spacing: 1.5px;
+      letter-spacing: 1.8px;
       color: #FCD34D;
-      font-weight: 700;
+      font-weight: 800;
       text-align: left;
     }
     .prize-name {
-      font-size: 32px;
+      font-size: 44px;
       font-weight: 900;
       color: #FFFFFF;
       text-align: left;
       word-wrap: break-word;
+      line-height: 1.1;
     }
     .prize-stock {
-      font-size: 13px;
+      font-size: 16px;
       color: #6EE7B7;
       font-weight: 700;
       text-align: left;
-      margin-top: 2px;
+      margin-top: 4px;
     }
     .hero-title {
-      font-size: 54px;
+      font-size: 68px;
       font-weight: 900;
       color: #FFFFFF;
-      line-height: 1.1;
-      margin-bottom: 12px;
+      line-height: 1.08;
+      margin-bottom: 14px;
       word-wrap: break-word;
     }
     .countdown-ring {
-      width: 260px;
-      height: 260px;
+      width: 290px;
+      height: 290px;
       border-radius: 50%;
       margin: 18px auto;
-      border: 5px solid #FCD34D;
+      border: 6px solid #FCD34D;
       background-color: rgba(242, 101, 34, 0.25);
       box-shadow: 0 0 70px rgba(255, 215, 0, 0.35);
       display: -webkit-box;
@@ -395,15 +396,15 @@ export function renderSmartTvHtml(roomCode: string): string {
       justify-content: center;
     }
     .countdown-num {
-      font-size: 170px;
+      font-size: 200px;
       font-weight: 900;
       line-height: 1;
       color: #FFFFFF;
-      text-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+      text-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
     }
-    .field-block { margin-bottom: 18px; }
+    .field-block { margin-bottom: 22px; }
     .field-label {
-      font-size: 14px;
+      font-size: 18px;
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 2.2px;
@@ -411,27 +412,27 @@ export function renderSmartTvHtml(roomCode: string): string {
       margin-bottom: 6px;
     }
     .field-primary {
-      font-size: 72px;
+      font-size: 96px;
       font-weight: 900;
       color: #FFFFFF;
-      line-height: 1.08;
+      line-height: 1.05;
       word-wrap: break-word;
       overflow-wrap: break-word;
       text-shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
     }
     .field-secondary {
-      font-size: 34px;
+      font-size: 46px;
       font-weight: 800;
       color: #CBD5E1;
-      line-height: 1.2;
+      line-height: 1.15;
       word-wrap: break-word;
     }
     .al-agua-dim { opacity: 0.4; }
     .winner-underline {
-      width: 180px;
-      height: 6px;
+      width: 220px;
+      height: 7px;
       border-radius: 999px;
-      margin: 22px auto 0 auto;
+      margin: 24px auto 0 auto;
       background-color: #FFD700;
     }
     .kpi-row {
@@ -444,21 +445,21 @@ export function renderSmartTvHtml(roomCode: string): string {
       margin-top: 22px;
     }
     .kpi {
-      width: 210px;
+      width: 230px;
       margin: 0 10px;
-      padding: 18px 14px;
+      padding: 20px 14px;
       background-color: rgba(255, 255, 255, 0.06);
       border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 18px;
     }
     .kpi-val {
-      font-size: 36px;
+      font-size: 48px;
       font-weight: 900;
       color: #FFFFFF;
     }
     .kpi-lbl {
-      font-size: 12px;
-      font-weight: 700;
+      font-size: 14px;
+      font-weight: 800;
       color: #94A3B8;
       text-transform: uppercase;
       margin-top: 4px;
@@ -732,11 +733,6 @@ export function renderSmartTvHtml(roomCode: string): string {
     var ws = null;
     var audioCtx = null;
     var stageTheme = 'day';
-    try {
-      if (window.localStorage && localStorage.getItem('sorteoflow_tv_stage_theme') === 'night') {
-        stageTheme = 'night';
-      }
-    } catch (e) {}
 
     var elApp = document.getElementById('app-root');
     var elStage = document.getElementById('stage');
@@ -891,14 +887,16 @@ export function renderSmartTvHtml(roomCode: string): string {
       var sec = secondary || '#FFC23D';
       var bg = brandBg || '#FFF9F4';
       if (isDay) {
+        document.body.style.backgroundColor = bg;
         elApp.className = isWin ? 'app day-mode winner-mode' : 'app day-mode';
         elApp.style.backgroundColor = bg;
         if (isWin) {
-          elApp.style.backgroundImage = 'radial-gradient(circle at 50% 18%, rgba(255, 215, 0, 0.42) 0%, rgba(255,255,255,0) 56%), linear-gradient(155deg, #FFFFFF 0%, ' + bg + ' 55%, ' + sec + ' 135%)';
+          elApp.style.backgroundImage = 'radial-gradient(circle at 50% 15%, rgba(255, 215, 0, 0.32) 0%, rgba(255,255,255,0) 52%), radial-gradient(circle at 12% 85%, ' + p + '22 0%, rgba(255,255,255,0) 45%)';
         } else {
-          elApp.style.backgroundImage = 'radial-gradient(circle at 14% 18%, ' + p + '33 0%, rgba(255,255,255,0) 46%), radial-gradient(circle at 86% 20%, ' + sec + '66 0%, rgba(255,255,255,0) 48%), linear-gradient(160deg, #FFFFFF 0%, ' + bg + ' 62%, ' + sec + '33 100%)';
+          elApp.style.backgroundImage = 'radial-gradient(circle at 14% 16%, ' + p + '1E 0%, rgba(255,255,255,0) 45%), radial-gradient(circle at 86% 20%, ' + sec + '30 0%, rgba(255,255,255,0) 48%)';
         }
       } else {
+        document.body.style.backgroundColor = '#0A0F1E';
         elApp.className = isWin ? 'app winner-mode' : 'app';
         elApp.style.backgroundColor = '#0A0F1E';
         elApp.style.backgroundImage = '';
