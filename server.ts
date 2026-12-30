@@ -148,6 +148,41 @@ async function startServer() {
     });
   });
 
+  function mergeIncomingRoomState(prevState: any, incoming: any): any {
+    if (!incoming || typeof incoming !== 'object') return prevState;
+    if (!incoming._slim || !prevState) {
+      const clean = { ...incoming };
+      delete clean._slim;
+      return clean;
+    }
+    return {
+      ...prevState,
+      ...incoming,
+      _slim: undefined,
+      selectedPrize: incoming.selectedPrize
+        ? {
+            ...incoming.selectedPrize,
+            imageUrl:
+              incoming.selectedPrize.imageUrl !== undefined
+                ? incoming.selectedPrize.imageUrl
+                : prevState.selectedPrize?.id === incoming.selectedPrize.id
+                ? prevState.selectedPrize.imageUrl ?? null
+                : null,
+          }
+        : prevState.selectedPrize,
+      recentWinners:
+        Array.isArray(incoming.recentWinners) && incoming.recentWinners.length > 0
+          ? incoming.recentWinners
+          : prevState.recentWinners || [],
+      customization: {
+        ...(prevState.customization || {}),
+        ...(incoming.customization || {}),
+        logoUrl:
+          incoming.customization?.logoUrl ?? prevState.customization?.logoUrl ?? null,
+      },
+    };
+  }
+
   // Authenticated REST endpoint for screen host updates
   app.post('/api/screen/:roomCode', requireAuth, (req, res) => {
     const code = normalizeRoomCode(req.params.roomCode);
@@ -156,19 +191,31 @@ async function startServer() {
       return;
     }
     const room = getOrCreateRoom(code);
-    room.state = req.body?.state ?? req.body;
+    const incoming = req.body?.state ?? req.body;
+    const incomingTs = Number(incoming?.updatedAt) || 0;
+    const prevTs = Number(room.state?.updatedAt) || 0;
+
+    if (incomingTs > 0 && prevTs > 0 && incomingTs < prevTs) {
+      res.json({ ok: true, ignoredStale: true });
+      return;
+    }
+
+    room.state = mergeIncomingRoomState(room.state, incoming);
     room.updatedAt = Date.now();
 
+    // Broadcast slim payload as-is when raffling so TVs receive <600B packets
+    const isSlimRaffling = Boolean(incoming?._slim && incoming?.phase === 'raffling');
     const payload = JSON.stringify({
       type: 'state:sync',
       roomCode: code,
-      state: room.state,
+      state: isSlimRaffling ? incoming : room.state,
     });
 
     let viewerCount = 0;
     room.clients.forEach((client) => {
       if (client.ws.readyState === WebSocket.OPEN) {
         if (client.role === 'viewer') viewerCount++;
+        if (isSlimRaffling && client.ws.bufferedAmount > 32768) return;
         client.ws.send(payload);
       }
     });
@@ -216,7 +263,7 @@ async function startServer() {
     const clientEntry = { ws, role };
     room.clients.add(clientEntry);
 
-    // Send initial state if available
+    // Send initial full state if available
     if (room.state && ws.readyState === WebSocket.OPEN) {
       ws.send(
         JSON.stringify({
@@ -233,17 +280,26 @@ async function startServer() {
       try {
         const msg = JSON.parse(String(raw));
         if (msg.type === 'state:update' && msg.state && role === 'host') {
-          room.state = msg.state;
+          const incoming = msg.state;
+          const incomingTs = Number(incoming?.updatedAt) || 0;
+          const prevTs = Number(room.state?.updatedAt) || 0;
+          if (incomingTs > 0 && prevTs > 0 && incomingTs < prevTs) {
+            return;
+          }
+
+          room.state = mergeIncomingRoomState(room.state, incoming);
           room.updatedAt = Date.now();
 
+          const isSlimRaffling = Boolean(incoming?._slim && incoming?.phase === 'raffling');
           const syncMsg = JSON.stringify({
             type: 'state:sync',
             roomCode,
-            state: room.state,
+            state: isSlimRaffling ? incoming : room.state,
           });
 
           room.clients.forEach((client) => {
             if (client.ws !== ws && client.ws.readyState === WebSocket.OPEN) {
+              if (isSlimRaffling && client.ws.bufferedAmount > 32768) return;
               client.ws.send(syncMsg);
             }
           });

@@ -99,6 +99,15 @@ export async function deleteSessionApi(id: string): Promise<void> {
   });
 }
 
+export async function syncSessionTicketsApi(
+  id: string
+): Promise<{ session: RaffleSession; addedCount: number }> {
+  return apiFetch<{ session: RaffleSession; addedCount: number }>(
+    `/api/sessions/${encodeURIComponent(id)}/sync-tickets`,
+    { method: 'POST' }
+  );
+}
+
 // --- Atomic Relational Tickets API ---
 export async function emitTicketApi(
   sessionId: string,

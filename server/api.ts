@@ -122,6 +122,93 @@ function findPreferredNextInRange(usedSet: Set<number>, start: number, end: numb
   return findNextFreeInRange(usedSet, minBound, end);
 }
 
+const TICKET_REQUIRED_COLUMNS = ['N° Boleto', 'Nombre', 'Teléfono', 'Estado', 'Fecha', 'Código'];
+
+function reconcileTicketsWithParticipants(
+  rawParticipants: any[],
+  rawColumns: string[],
+  ticketConfig: Record<string, any> | null,
+  allTickets: ReturnType<typeof ticketRowToDto>[]
+): { participants: any[]; columns: string[]; changed: boolean; addedCount: number } {
+  const safeParticipants = Array.isArray(rawParticipants) ? [...rawParticipants] : [];
+  const safeColumns = Array.isArray(rawColumns) ? [...rawColumns] : [];
+  if (allTickets.length === 0) {
+    return { participants: safeParticipants, columns: safeColumns, changed: false, addedCount: 0 };
+  }
+
+  const prefix =
+    ticketConfig && typeof ticketConfig.numberPrefix === 'string'
+      ? ticketConfig.numberPrefix
+      : '№ ';
+
+  const ticketById = new Map<string, ReturnType<typeof ticketRowToDto>>();
+  for (const t of allTickets) {
+    ticketById.set(t.id, t);
+  }
+
+  const existingIds = new Set<string>();
+  let changed = false;
+
+  for (let i = 0; i < safeParticipants.length; i++) {
+    const p = safeParticipants[i];
+    if (!p || typeof p !== 'object') continue;
+    const tid = p._ticketId || p._id;
+    if (tid) {
+      existingIds.add(String(tid));
+      const matched = ticketById.get(String(tid));
+      if (matched) {
+        const expectedStatus = matched.status === 'delivered' ? 'Enviado por WhatsApp' : 'Emitido';
+        if (p.Estado !== expectedStatus || !p._ticketId) {
+          safeParticipants[i] = { ...p, _ticketId: matched.id, Estado: expectedStatus };
+          changed = true;
+        }
+      }
+    }
+  }
+
+  const missingParticipants: any[] = [];
+  for (const t of allTickets) {
+    if (!existingIds.has(t.id)) {
+      missingParticipants.push(
+        buildParticipantFromTicket(
+          {
+            id: t.id,
+            formattedNumber: t.formattedNumber,
+            verificationCode: t.verificationCode,
+            nombre: t.nombre,
+            telefono: t.telefono,
+            countryCode: t.countryCode,
+            status: t.status,
+            createdAt: t.createdAt,
+          },
+          prefix
+        )
+      );
+      existingIds.add(t.id);
+    }
+  }
+
+  if (missingParticipants.length > 0) {
+    // Prepend missing tickets (allTickets is already ordered DESC by ticket_number)
+    safeParticipants.unshift(...missingParticipants);
+    changed = true;
+  }
+
+  for (const col of TICKET_REQUIRED_COLUMNS) {
+    if (!safeColumns.includes(col)) {
+      safeColumns.push(col);
+      changed = true;
+    }
+  }
+
+  return {
+    participants: safeParticipants,
+    columns: safeColumns,
+    changed,
+    addedCount: missingParticipants.length,
+  };
+}
+
 function rowToSession(row: RaffleSessionRow, authUser?: AuthUserContext) {
   const allTickets = getSessionTickets(row.id);
   const ticketConfig = safeParseJson<Record<string, any> | null>(row.ticket_config_json, null);
@@ -153,14 +240,38 @@ function rowToSession(row: RaffleSessionRow, authUser?: AuthUserContext) {
     }
   }
 
+  let participants = isOperator ? [] : safeParseJson<any[]>(row.participants_json, []);
+  let columns = safeParseJson<string[]>(row.columns_json, []);
+
+  // Automatically self-heal any tickets missing from participants_json
+  if (!isOperator && allTickets.length > 0) {
+    const reconciled = reconcileTicketsWithParticipants(
+      participants,
+      columns,
+      ticketConfig,
+      allTickets
+    );
+    participants = reconciled.participants;
+    columns = reconciled.columns;
+    if (reconciled.changed) {
+      try {
+        db.prepare(
+          'UPDATE raffle_sessions SET participants_json = ?, columns_json = ? WHERE id = ?'
+        ).run(JSON.stringify(participants), JSON.stringify(columns), row.id);
+      } catch {
+        // Ignore non-critical background heal errors
+      }
+    }
+  }
+
   return {
     id: row.id,
     tenantId: row.tenant_id,
     name: row.name,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-    participants: isOperator ? [] : safeParseJson(row.participants_json, []),
-    columns: safeParseJson(row.columns_json, []),
+    participants,
+    columns,
     prizes: safeParseJson(row.prizes_json, []),
     winners: safeParseJson(row.winners_json, []),
     config: safeParseJson(row.config_json, {
@@ -519,10 +630,35 @@ export function createApiRouter(): Router {
     const now = new Date().toISOString();
 
     const name = typeof body.name === 'string' && body.name.trim() ? body.name.trim() : existing.name;
-    const participantsJson =
-      body.participants !== undefined ? JSON.stringify(body.participants) : existing.participants_json;
-    const columnsJson =
-      body.columns !== undefined ? JSON.stringify(body.columns) : existing.columns_json;
+    const effectiveTicketConfig =
+      body.ticketConfig !== undefined
+        ? body.ticketConfig
+        : safeParseJson<Record<string, any> | null>(existing.ticket_config_json, null);
+
+    let nextParticipants =
+      body.participants !== undefined
+        ? (Array.isArray(body.participants) ? body.participants : [])
+        : safeParseJson<any[]>(existing.participants_json, []);
+    let nextColumns =
+      body.columns !== undefined
+        ? (Array.isArray(body.columns) ? body.columns : [])
+        : safeParseJson<string[]>(existing.columns_json, []);
+
+    // Never allow a stale admin client PUT to wipe out tickets emitted by operators/sellers
+    const allTickets = getSessionTickets(id);
+    if (allTickets.length > 0) {
+      const reconciled = reconcileTicketsWithParticipants(
+        nextParticipants,
+        nextColumns,
+        effectiveTicketConfig,
+        allTickets
+      );
+      nextParticipants = reconciled.participants;
+      nextColumns = reconciled.columns;
+    }
+
+    const participantsJson = JSON.stringify(nextParticipants);
+    const columnsJson = JSON.stringify(nextColumns);
     const prizesJson =
       body.prizes !== undefined ? JSON.stringify(body.prizes) : existing.prizes_json;
     const winnersJson =
@@ -560,7 +696,54 @@ export function createApiRouter(): Router {
       .prepare('SELECT * FROM raffle_sessions WHERE id = ? AND tenant_id = ?')
       .get(id, tenantId) as unknown as RaffleSessionRow;
 
-    res.json({ session: rowToSession(updated) });
+    res.json({ session: rowToSession(updated, req.authUser) });
+  });
+
+  // Reconcile and fetch latest tickets + participants for a session (keeps multi-seller dashboards in sync)
+  router.post('/sessions/:id/sync-tickets', requireAuth, requireRole('superadmin', 'admin'), (req: AuthenticatedRequest, res) => {
+    const tenantId = req.tenantId!;
+    const id = req.params.id;
+    const existing = db
+      .prepare('SELECT * FROM raffle_sessions WHERE id = ? AND tenant_id = ?')
+      .get(id, tenantId) as unknown as RaffleSessionRow | undefined;
+
+    if (!existing) {
+      res.status(404).json({ error: 'Sesión no encontrada.' });
+      return;
+    }
+
+    const allTickets = getSessionTickets(id);
+    const ticketConfig = safeParseJson<Record<string, any> | null>(existing.ticket_config_json, null);
+    const currentParticipants = safeParseJson<any[]>(existing.participants_json, []);
+    const currentColumns = safeParseJson<string[]>(existing.columns_json, []);
+
+    const reconciled = reconcileTicketsWithParticipants(
+      currentParticipants,
+      currentColumns,
+      ticketConfig,
+      allTickets
+    );
+
+    if (reconciled.changed) {
+      db.prepare(
+        'UPDATE raffle_sessions SET participants_json = ?, columns_json = ?, updated_at = ? WHERE id = ? AND tenant_id = ?'
+      ).run(
+        JSON.stringify(reconciled.participants),
+        JSON.stringify(reconciled.columns),
+        new Date().toISOString(),
+        id,
+        tenantId
+      );
+    }
+
+    const updated = db
+      .prepare('SELECT * FROM raffle_sessions WHERE id = ? AND tenant_id = ?')
+      .get(id, tenantId) as unknown as RaffleSessionRow;
+
+    res.json({
+      session: rowToSession(updated, req.authUser),
+      addedCount: reconciled.addedCount,
+    });
   });
 
   router.delete('/sessions/:id', requireAuth, requireRole('superadmin', 'admin'), (req: AuthenticatedRequest, res) => {

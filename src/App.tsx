@@ -15,6 +15,7 @@ import {
   resetAllDataApi,
   saveActiveSessionIdApi,
   saveCustomizationApi,
+  syncSessionTicketsApi,
   updateSessionApi,
 } from './utils/api';
 import { getOrCreateRoomCode, regenerateRoomCode, ScreenSyncHost } from './utils/screenSync';
@@ -342,6 +343,19 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
         config,
         ticketConfig,
       })
+        .then((savedSession) => {
+          // If operators emitted tickets while admin was editing, seamlessly pull them in
+          if (
+            savedSession &&
+            (savedSession.participants.length > rawParticipants.length ||
+              savedSession.tickets.length !== tickets.length)
+          ) {
+            skipNextSessionSyncRef.current = true;
+            setRawParticipants(savedSession.participants);
+            setColumns(savedSession.columns);
+            setTickets(savedSession.tickets);
+          }
+        })
         .catch((err) => {
           console.error('Error syncing session to SQLite:', err);
         })
@@ -367,6 +381,49 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
     config,
     ticketConfig,
   ]);
+
+  // 3b. Auto-reconcile tickets <-> participants when admin opens Tickets, Participants, or Raffle
+  const lastTabSyncAtRef = useRef<number>(0);
+  useEffect(() => {
+    if (!isAuthenticated || !isDataLoaded || !activeSessionId || userRole === 'operator') return;
+    if (currentTab !== 'participants' && currentTab !== 'raffle' && currentTab !== 'tickets') return;
+
+    const now = Date.now();
+    if (now - lastTabSyncAtRef.current < 3000) return;
+    lastTabSyncAtRef.current = now;
+
+    let cancelled = false;
+    syncSessionTicketsApi(activeSessionId)
+      .then(({ session }) => {
+        if (cancelled || !session) return;
+        const serverTicketsLen = session.tickets?.length ?? 0;
+        const serverParticipantsLen = session.participants?.length ?? 0;
+        if (
+          serverTicketsLen !== tickets.length ||
+          serverParticipantsLen !== rawParticipants.length
+        ) {
+          skipNextSessionSyncRef.current = true;
+          setTickets(session.tickets || []);
+          setRawParticipants(session.participants || []);
+          if (session.columns && session.columns.length > 0) {
+            setColumns(session.columns);
+          }
+          if (session.ticketConfig) {
+            setTicketConfig((prev) => ({
+              ...prev,
+              nextNumber: session.ticketConfig?.nextNumber ?? prev.nextNumber,
+            }));
+          }
+        }
+      })
+      .catch(() => {
+        // Ignore silent background sync errors
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, isDataLoaded, activeSessionId, userRole, currentTab]);
 
   // 4. Auto-sync customization to SQLite (admin/superadmin only)
   useEffect(() => {

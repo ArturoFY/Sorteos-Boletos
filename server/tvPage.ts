@@ -688,12 +688,89 @@ export function renderSmartTvHtml(roomCode: string): string {
         '</div>';
     }
 
+    var lastAppliedTs = 0;
+    var lastLogoUrl = '';
+    var lastWinnersKey = '';
+
+    function mergeTvState(prev, incoming) {
+      if (!incoming || !incoming._slim || !prev) {
+        return incoming;
+      }
+      var mergedCust = {};
+      var prevCust = prev.customization || {};
+      var incCust = incoming.customization || {};
+      for (var k in prevCust) { if (prevCust.hasOwnProperty(k)) mergedCust[k] = prevCust[k]; }
+      for (var k2 in incCust) { if (incCust.hasOwnProperty(k2)) mergedCust[k2] = incCust[k2]; }
+      if (!incCust.logoUrl && prevCust.logoUrl) {
+        mergedCust.logoUrl = prevCust.logoUrl;
+      }
+      var mergedPrize = incoming.selectedPrize || prev.selectedPrize || null;
+      if (mergedPrize && !mergedPrize.imageUrl && prev.selectedPrize && prev.selectedPrize.id === mergedPrize.id) {
+        mergedPrize = {
+          id: mergedPrize.id,
+          name: mergedPrize.name,
+          remaining: mergedPrize.remaining,
+          total: mergedPrize.total,
+          imageUrl: prev.selectedPrize.imageUrl || null
+        };
+      }
+      return {
+        roomCode: incoming.roomCode || prev.roomCode,
+        sessionName: incoming.sessionName || prev.sessionName,
+        phase: incoming.phase,
+        countdown: incoming.countdown,
+        attemptCount: incoming.attemptCount,
+        winningAttempt: incoming.winningAttempt,
+        selectedPrize: mergedPrize,
+        totalRemainingPrizes: incoming.totalRemainingPrizes,
+        availablePoolCount: incoming.availablePoolCount,
+        totalParticipantsCount: incoming.totalParticipantsCount,
+        activeParticipant: incoming.activeParticipant,
+        latestWinner: incoming.latestWinner || null,
+        recentWinners: (incoming.recentWinners && incoming.recentWinners.length > 0) ? incoming.recentWinners : (prev.recentWinners || []),
+        customization: mergedCust,
+        updatedAt: incoming.updatedAt
+      };
+    }
+
+    function buildFieldsHtml(s) {
+      var fields = (s.phase === 'winner' && s.latestWinner && s.latestWinner.fields && s.latestWinner.fields.length)
+        ? s.latestWinner.fields
+        : (s.activeParticipant && s.activeParticipant.fields ? s.activeParticipant.fields : []);
+      var dimClass = s.phase === 'al-agua' ? ' al-agua-dim' : '';
+      if (fields.length === 0) {
+        var fallbackName = (s.phase === 'winner' && s.latestWinner)
+          ? s.latestWinner.participantName
+          : (s.activeParticipant ? s.activeParticipant.primaryName : 'Participante');
+        return '<div class="field-block' + dimClass + '"><div class="field-label">Participante</div><div class="field-primary">' + esc(fallbackName) + '</div></div>';
+      }
+      var fieldsHtml = '';
+      for (var f = 0; f < fields.length; f++) {
+        fieldsHtml +=
+          '<div class="field-block' + dimClass + '">' +
+            '<div class="field-label">' + esc(f === 0 ? 'Participante' : fields[f].label) + '</div>' +
+            '<div class="' + (f === 0 ? 'field-primary' : 'field-secondary') + '">' + esc(fields[f].value || '-') + '</div>' +
+          '</div>';
+      }
+      return fieldsHtml;
+    }
+
     function renderState(s) {
       var cust = s.customization || {};
       var primary = cust.primaryColor || '#F26522';
       var secondary = cust.secondaryColor || '#FFD6B8';
       var bg = cust.backgroundColor || '#FDF8F5';
       var txt = cust.textColor || '#2D241E';
+
+      // Fast path during raffling: update ONLY the participant text container (no image/card rebuild)
+      if (prevPhase === 'raffling' && s.phase === 'raffling') {
+        var fastFields = document.getElementById('tv-fields-container');
+        if (fastFields) {
+          fastFields.innerHTML = buildFieldsHtml(s);
+          playTone(440, 0.035, 0.05);
+          return;
+        }
+      }
 
       document.body.style.backgroundColor = bg;
       document.body.style.color = txt;
@@ -702,47 +779,55 @@ export function renderSmartTvHtml(roomCode: string): string {
       elFallback.style.backgroundColor = primary;
       elBtnWinners.style.backgroundColor = primary;
 
-      if (cust.logoUrl) {
-        elLogo.src = cust.logoUrl;
-        elLogo.style.display = 'block';
-        elFallback.style.display = 'none';
-      } else {
-        elLogo.style.display = 'none';
-        elFallback.style.display = 'flex';
+      var nextLogo = cust.logoUrl || '';
+      if (nextLogo !== lastLogoUrl) {
+        lastLogoUrl = nextLogo;
+        if (nextLogo) {
+          elLogo.src = nextLogo;
+          elLogo.style.display = 'block';
+          elFallback.style.display = 'none';
+        } else {
+          elLogo.style.display = 'none';
+          elFallback.style.display = 'flex';
+        }
       }
 
       var winners = s.recentWinners || [];
-      elWinnersCount.innerHTML = String(winners.length);
-      elDrawerCount.innerHTML = String(winners.length);
-      elBtnWinners.style.display = winners.length > 0 ? 'inline-block' : 'none';
+      var wKeySig = winners.length + ':' + (winners[0] ? winners[0].date : '');
+      if (wKeySig !== lastWinnersKey) {
+        lastWinnersKey = wKeySig;
+        elWinnersCount.innerHTML = String(winners.length);
+        elDrawerCount.innerHTML = String(winners.length);
+        elBtnWinners.style.display = winners.length > 0 ? 'inline-block' : 'none';
 
-      var wHtml = '';
-      for (var i = 0; i < winners.length; i++) {
-        var w = winners[i];
-        var tStr = '';
-        try {
-          var d = new Date(w.date);
-          tStr = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
-        } catch (e) {}
-        wHtml +=
-          '<div class="winner-item">' +
-            '<div style="display:flex;align-items:center;min-width:0;">' +
-              '<div class="winner-num" style="background-color:' + esc(primary) + ';">' + (winners.length - i) + '</div>' +
-              '<div style="min-width:0;">' +
-                '<div class="winner-name">' + esc(w.participantName) + '</div>' +
-                '<div class="winner-prize" style="color:' + esc(primary) + ';">' + esc(w.prizeName) + '</div>' +
+        var wHtml = '';
+        for (var i = 0; i < winners.length; i++) {
+          var w = winners[i];
+          var tStr = '';
+          try {
+            var d = new Date(w.date);
+            tStr = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+          } catch (e) {}
+          wHtml +=
+            '<div class="winner-item">' +
+              '<div style="display:flex;align-items:center;min-width:0;">' +
+                '<div class="winner-num" style="background-color:' + esc(primary) + ';">' + (winners.length - i) + '</div>' +
+                '<div style="min-width:0;">' +
+                  '<div class="winner-name">' + esc(w.participantName) + '</div>' +
+                  '<div class="winner-prize" style="color:' + esc(primary) + ';">' + esc(w.prizeName) + '</div>' +
+                '</div>' +
               '</div>' +
-            '</div>' +
-            '<div class="winner-time">' + esc(tStr) + '</div>' +
-          '</div>';
+              '<div class="winner-time">' + esc(tStr) + '</div>' +
+            '</div>';
+        }
+        elDrawerList.innerHTML = wHtml || '<p style="color:#7C6E65;text-align:center;padding:24px;">Aún no hay ganadores.</p>';
       }
-      elDrawerList.innerHTML = wHtml || '<p style="color:#7C6E65;text-align:center;padding:24px;">Aún no hay ganadores.</p>';
 
       // Sound & confetti cues
       if (s.phase === 'countdown') {
         playTone(660, 0.12, 0.12);
       } else if (s.phase === 'raffling') {
-        playTone(440, 0.04, 0.06);
+        playTone(440, 0.035, 0.05);
       } else if (s.phase === 'al-agua' && prevPhase !== 'al-agua') {
         playTone(220, 0.35, 0.14);
       } else if (s.phase === 'winner') {
@@ -808,26 +893,7 @@ export function renderSmartTvHtml(roomCode: string): string {
           statusBadge = '<div class="badge" style="color:' + esc(primary) + ';">Seleccionando Ganador...</div>';
         }
 
-        var fields = (s.phase === 'winner' && s.latestWinner && s.latestWinner.fields && s.latestWinner.fields.length)
-          ? s.latestWinner.fields
-          : (s.activeParticipant && s.activeParticipant.fields ? s.activeParticipant.fields : []);
-
-        var fieldsHtml = '';
-        var dimClass = s.phase === 'al-agua' ? ' al-agua-dim' : '';
-        if (fields.length === 0) {
-          var fallbackName = (s.phase === 'winner' && s.latestWinner)
-            ? s.latestWinner.participantName
-            : (s.activeParticipant ? s.activeParticipant.primaryName : 'Participante');
-          fieldsHtml = '<div class="field-block' + dimClass + '"><div class="field-label">Participante</div><div class="field-primary">' + esc(fallbackName) + '</div></div>';
-        } else {
-          for (var f = 0; f < fields.length; f++) {
-            fieldsHtml +=
-              '<div class="field-block' + dimClass + '">' +
-                '<div class="field-label">' + esc(f === 0 ? 'Participante' : fields[f].label) + '</div>' +
-                '<div class="' + (f === 0 ? 'field-primary' : 'field-secondary') + '">' + esc(fields[f].value || '-') + '</div>' +
-              '</div>';
-          }
-        }
+        var fieldsHtml = buildFieldsHtml(s);
 
         var prizeHeaderHtml =
           '<div class="prize-box">' +
@@ -843,7 +909,7 @@ export function renderSmartTvHtml(roomCode: string): string {
             '<div class="top-bar" style="background-color:' + esc(primary) + ';"></div>' +
             statusBadge +
             '<div>' + prizeHeaderHtml + '</div>' +
-            fieldsHtml +
+            '<div id="tv-fields-container">' + fieldsHtml + '</div>' +
           '</div>';
       }
 
@@ -852,9 +918,12 @@ export function renderSmartTvHtml(roomCode: string): string {
 
     function applyState(nextState) {
       if (!nextState) return;
-      state = nextState;
+      var ts = Number(nextState.updatedAt) || 0;
+      if (ts > 0 && ts < lastAppliedTs) return;
+      if (ts > 0) lastAppliedTs = ts;
+      state = mergeTvState(state, nextState);
       elStatusDot.className = 'status-dot ok';
-      elStatusText.innerHTML = 'Sincronizado';
+      elStatusText.innerHTML = (ws && ws.readyState === 1) ? 'En Vivo' : 'Sincronizado';
       renderState(state);
     }
 
@@ -908,7 +977,11 @@ export function renderSmartTvHtml(roomCode: string): string {
     renderWaiting();
     fetchPoll();
     connectWs();
-    setInterval(fetchPoll, 1500);
+    setInterval(function () {
+      if (!ws || ws.readyState !== 1) {
+        fetchPoll();
+      }
+    }, 1500);
   })();
   </script>
 </body>
