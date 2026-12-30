@@ -11,6 +11,10 @@ import {
   ChevronsRight,
   UserMinus,
   Loader2,
+  Copy,
+  Check,
+  Download,
+  FileText,
 } from 'lucide-react';
 import Papa from 'papaparse';
 import { useNotification } from '../context/NotificationContext';
@@ -18,7 +22,6 @@ import { getParticipantName, NAME_ALIASES, normalizeHeader } from '../utils/part
 import {
   generateCorporateCertificateImage,
   generateCorporateCertificatePdf,
-  generateCorporateCertificatePdfBlob,
   generateCorporateMinutesPdf,
 } from '../utils/pdfExport';
 
@@ -86,7 +89,7 @@ export default function HistoryView({
   const [selectedWinnerIndex, setSelectedWinnerIndex] = useState<number | null>(null);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
 
-  // WhatsApp Certificate Share Modal state
+  // WhatsApp Certificate Share Modal state (2-step flow like Tickets)
   const [whatsAppWinner, setWhatsAppWinner] = useState<WinnerRecord | null>(null);
   const [waPhone, setWaPhone] = useState('');
   const [waMessage, setWaMessage] = useState('');
@@ -94,7 +97,8 @@ export default function HistoryView({
   const [waImageBlob, setWaImageBlob] = useState<Blob | null>(null);
   const [waImageFileName, setWaImageFileName] = useState('certificado.png');
   const [isPreparingWa, setIsPreparingWa] = useState(false);
-  const [isSendingWaPdf, setIsSendingWaPdf] = useState(false);
+  const [copiedWaImage, setCopiedWaImage] = useState(false);
+  const [hasOpenedWaChat, setHasOpenedWaChat] = useState(false);
 
   // Search and Pagination state
   const [searchQuery, setSearchQuery] = useState('');
@@ -262,6 +266,8 @@ export default function HistoryView({
     );
     setWaPreviewUrl(null);
     setWaImageBlob(null);
+    setCopiedWaImage(false);
+    setHasOpenedWaChat(false);
     setIsPreparingWa(true);
 
     try {
@@ -284,88 +290,41 @@ export default function HistoryView({
     }
   };
 
-  const openWhatsAppChatUrl = (phoneRaw: string, message: string) => {
-    const digits = phoneRaw.replace(/\D/g, '');
+  // Paso 1: Copiar imagen del certificado al portapapeles (con fallback a descarga)
+  const handleCopyCertificateImage = async () => {
+    if (!waImageBlob) return;
+    try {
+      if (
+        typeof navigator !== 'undefined' &&
+        navigator.clipboard &&
+        typeof ClipboardItem !== 'undefined'
+      ) {
+        await navigator.clipboard.write([
+          new ClipboardItem({ 'image/png': waImageBlob }),
+        ]);
+        setCopiedWaImage(true);
+        success('Imagen del certificado copiada al portapapeles.');
+        return;
+      }
+    } catch {
+      // Fallback below if browser blocks clipboard image write
+    }
+
+    triggerBlobDownload(waImageBlob, waImageFileName);
+    setCopiedWaImage(true);
+    info('Tu navegador no permitió copiar directo; se descargó la imagen PNG para adjuntarla.');
+  };
+
+  // Paso 2: Abrir chat directo de WhatsApp con esa persona
+  const handleOpenWinnerWhatsApp = () => {
+    const digits = waPhone.replace(/\D/g, '');
     const normalizedPhone = digits.length === 9 && digits.startsWith('9') ? `51${digits}` : digits;
-    const encodedText = encodeURIComponent(message);
+    const encodedText = encodeURIComponent(waMessage);
     const url = normalizedPhone
       ? `https://wa.me/${normalizedPhone}?text=${encodedText}`
       : `https://wa.me/?text=${encodedText}`;
     window.open(url, '_blank', 'noopener,noreferrer');
-  };
-
-  const handleSendWhatsAppImage = async () => {
-    if (!waImageBlob) return;
-    const file = new File([waImageBlob], waImageFileName, { type: 'image/png' });
-
-    // Mobile / native share sheet supports attaching the PNG directly into WhatsApp
-    if (
-      typeof navigator !== 'undefined' &&
-      typeof navigator.share === 'function' &&
-      typeof navigator.canShare === 'function' &&
-      navigator.canShare({ files: [file] })
-    ) {
-      try {
-        await navigator.share({
-          title: 'Certificado de Ganador',
-          text: waMessage,
-          files: [file],
-        });
-        success('Certificado compartido correctamente.');
-        return;
-      } catch (err: any) {
-        if (err?.name === 'AbortError') return;
-      }
-    }
-
-    // Desktop / fallback: download PNG immediately + open WhatsApp chat with message
-    triggerBlobDownload(waImageBlob, waImageFileName);
-    openWhatsAppChatUrl(waPhone, waMessage);
-    info('Imagen PNG descargada. Solo arrástrala o adjúntala en el chat de WhatsApp que se abrió.');
-  };
-
-  const handleSendWhatsAppPdf = async () => {
-    if (!whatsAppWinner || isSendingWaPdf) return;
-    setIsSendingWaPdf(true);
-    try {
-      const matchedPrize = prizes.find((p) => p.id === whatsAppWinner.prize?.id);
-      const { blob, fileName } = await generateCorporateCertificatePdfBlob({
-        winner: whatsAppWinner,
-        customization,
-        tenantName,
-        sessionName,
-        prizeImageUrl: whatsAppWinner.prize?.imageUrl || matchedPrize?.imageUrl || null,
-        getUnencryptedParticipant,
-      });
-
-      const file = new File([blob], fileName, { type: 'application/pdf' });
-      if (
-        typeof navigator !== 'undefined' &&
-        typeof navigator.share === 'function' &&
-        typeof navigator.canShare === 'function' &&
-        navigator.canShare({ files: [file] })
-      ) {
-        try {
-          await navigator.share({
-            title: 'Certificado de Ganador (PDF)',
-            text: waMessage,
-            files: [file],
-          });
-          success('Certificado PDF compartido correctamente.');
-          return;
-        } catch (err: any) {
-          if (err?.name === 'AbortError') return;
-        }
-      }
-
-      triggerBlobDownload(blob, fileName);
-      openWhatsAppChatUrl(waPhone, waMessage);
-      info('Certificado PDF descargado. Adjúntalo en el chat de WhatsApp que se abrió.');
-    } catch {
-      error('No se pudo generar el certificado PDF para WhatsApp.');
-    } finally {
-      setIsSendingWaPdf(false);
-    }
+    setHasOpenedWaChat(true);
   };
 
   const selectedWinner = selectedWinnerIndex !== null ? winners[selectedWinnerIndex] : null;
@@ -878,136 +837,197 @@ export default function HistoryView({
         </div>
       )}
 
-      {/* Modal to Send Winner Certificate via WhatsApp (PNG Image or PDF) */}
+      {/* Modal to Send Winner Certificate via WhatsApp (2-Step flow matching Ticket Generation) */}
       {whatsAppWinner && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Enviar certificado por WhatsApp"
-          className="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-3 sm:p-4 backdrop-blur-xs animate-in fade-in"
+          className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-3 sm:p-4 backdrop-blur-xs animate-in fade-in"
           onClick={() => setWhatsAppWinner(null)}
         >
           <div
-            className="bg-white rounded-3xl max-w-xl w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-100 space-y-4"
+            className="bg-white border border-amber-300 rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-10 h-10 rounded-2xl bg-[#25D366]/15 text-[#25D366] flex items-center justify-center shrink-0">
-                  <i className="fa-brands fa-whatsapp text-xl" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-base sm:text-lg font-extrabold text-slate-900 truncate">
-                    Enviar Certificado por WhatsApp
-                  </h3>
-                  <p className="text-xs text-slate-500 truncate">
-                    {getParticipantName(getUnencryptedParticipant(whatsAppWinner))} · {whatsAppWinner.prize.name}
-                  </p>
-                </div>
+            {/* Header */}
+            <div className="p-4 sm:p-5 border-b border-amber-100 bg-amber-50/60 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="text-base font-black text-amber-950 flex items-center gap-2">
+                  <i className="fa-brands fa-whatsapp text-[#25D366] text-lg shrink-0" aria-hidden="true" />
+                  <span className="truncate">Enviar Certificado por WhatsApp</span>
+                </h3>
+                <p className="text-xs text-amber-800 mt-0.5 font-medium truncate">
+                  Ganador: <strong className="text-amber-950">{getParticipantName(getUnencryptedParticipant(whatsAppWinner))}</strong> · {whatsAppWinner.prize.name}
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setWhatsAppWinner(null)}
-                aria-label="Cerrar"
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer shrink-0"
+                aria-label="Cerrar ventana"
+                className="p-1.5 text-neutral-400 hover:text-neutral-700 rounded-lg hover:bg-amber-100 cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Live Certificate Image Preview */}
-            <div className="rounded-2xl border border-[#F0E6DF] bg-[#FAF6F3] p-2.5 flex items-center justify-center min-h-[180px] sm:min-h-[220px] overflow-hidden">
-              {isPreparingWa ? (
-                <div className="flex flex-col items-center gap-2 py-8 text-slate-500">
-                  <Loader2 className="w-7 h-7 animate-spin text-[#25D366]" />
-                  <span className="text-xs font-semibold">Generando certificado con logo…</span>
-                </div>
-              ) : waPreviewUrl ? (
-                <img
-                  src={waPreviewUrl}
-                  alt="Vista previa del certificado de ganador"
-                  className="w-full h-auto max-h-[280px] object-contain rounded-xl shadow-sm"
-                />
-              ) : (
-                <span className="text-xs text-slate-400">Vista previa no disponible</span>
-              )}
-            </div>
-
-            {/* Phone + Message */}
-            <div className="space-y-3">
-              <div>
-                <label htmlFor="wa-winner-phone" className="block text-xs font-bold text-slate-700 mb-1">
-                  Número de WhatsApp (con código de país, ej. 51987654321)
-                </label>
-                <input
-                  id="wa-winner-phone"
-                  type="tel"
-                  inputMode="numeric"
-                  value={waPhone}
-                  onChange={(e) => setWaPhone(e.target.value)}
-                  placeholder="Ej. 51987654321 (opcional: si lo dejas vacío eliges el contacto en WhatsApp)"
-                  className="w-full min-h-10 px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-mono focus:border-[#25D366] outline-none"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="wa-winner-msg" className="block text-xs font-bold text-slate-700 mb-1">
-                  Mensaje de felicitación
-                </label>
-                <textarea
-                  id="wa-winner-msg"
-                  rows={3}
-                  value={waMessage}
-                  onChange={(e) => setWaMessage(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:border-[#25D366] outline-none resize-none"
-                />
-              </div>
-            </div>
-
-            {/* Action Buttons: Send PNG Image or PDF */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-              <button
-                type="button"
-                disabled={isPreparingWa || !waImageBlob}
-                onClick={handleSendWhatsAppImage}
-                className="min-h-11 px-4 py-2.5 rounded-xl bg-[#25D366] hover:bg-[#1FB858] text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer"
-              >
-                <i className="fa-brands fa-whatsapp text-base" aria-hidden="true" />
-                <span>Enviar Imagen (PNG)</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={isSendingWaPdf}
-                onClick={handleSendWhatsAppPdf}
-                className="min-h-11 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer"
-              >
-                {isSendingWaPdf ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
+            {/* Body */}
+            <div className="p-4 sm:p-5 space-y-3.5">
+              {/* Live Certificate Preview */}
+              <div className="rounded-xl border border-amber-200/80 bg-[#FAF6F3] p-2 flex items-center justify-center min-h-[140px] overflow-hidden">
+                {isPreparingWa ? (
+                  <div className="flex flex-col items-center gap-2 py-6 text-amber-900/70">
+                    <Loader2 className="w-6 h-6 animate-spin text-[#25D366]" />
+                    <span className="text-xs font-semibold">Generando imagen del certificado…</span>
+                  </div>
+                ) : waPreviewUrl ? (
+                  <img
+                    src={waPreviewUrl}
+                    alt="Vista previa del certificado de ganador"
+                    className="w-full h-auto max-h-[200px] object-contain rounded-lg shadow-xs"
+                  />
                 ) : (
-                  <i className="fa-solid fa-file-pdf text-sm" aria-hidden="true" />
+                  <span className="text-xs text-slate-400">Vista previa no disponible</span>
                 )}
-                <span>{isSendingWaPdf ? 'Preparando PDF…' : 'Enviar en PDF'}</span>
-              </button>
-            </div>
+              </div>
 
-            <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-slate-500">
-              <span className="leading-snug">
-                En celular adjunta directo; en PC descarga el archivo y abre el chat de WhatsApp listo para pegar.
-              </span>
-              {waImageBlob && (
+              {/* Phone + Message */}
+              <div className="grid grid-cols-1 gap-2.5">
+                <div>
+                  <label htmlFor="wa-winner-phone" className="block text-[11px] font-bold text-amber-950 mb-1">
+                    WhatsApp del ganador (ej. 51987654321)
+                  </label>
+                  <input
+                    id="wa-winner-phone"
+                    type="tel"
+                    inputMode="numeric"
+                    value={waPhone}
+                    onChange={(e) => setWaPhone(e.target.value)}
+                    placeholder="Ej. 51987654321"
+                    className="w-full min-h-9 px-3 py-1.5 rounded-xl border border-amber-200 bg-white text-sm font-mono focus:border-[#25D366] outline-none"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="wa-winner-msg" className="block text-[11px] font-bold text-amber-950 mb-1">
+                    Mensaje de felicitación
+                  </label>
+                  <textarea
+                    id="wa-winner-msg"
+                    rows={2}
+                    value={waMessage}
+                    onChange={(e) => setWaMessage(e.target.value)}
+                    className="w-full px-3 py-1.5 rounded-xl border border-amber-200 bg-white text-xs focus:border-[#25D366] outline-none resize-none"
+                  />
+                </div>
+              </div>
+
+              <p className="text-xs text-amber-900 font-medium">
+                Sigue estos 2 sencillos pasos para enviar el certificado al ganador:
+              </p>
+
+              {/* Paso 1: Copiar Imagen */}
+              <div className="p-3.5 bg-amber-50/50 rounded-xl border border-amber-200/90 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-amber-950 flex items-center gap-2">
+                    <span className="w-5 h-5 rounded-full bg-[#ffb700] text-amber-950 flex items-center justify-center text-[11px] font-black">
+                      1
+                    </span>
+                    Copiar imagen del certificado
+                  </span>
+                  {copiedWaImage && (
+                    <span className="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
+                      <Check className="w-3.5 h-3.5" /> ¡Copiada!
+                    </span>
+                  )}
+                </div>
+
                 <button
                   type="button"
-                  onClick={() => {
-                    triggerBlobDownload(waImageBlob, waImageFileName);
-                    success('Certificado descargado en imagen PNG.');
-                  }}
-                  className="shrink-0 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  disabled={isPreparingWa || !waImageBlob}
+                  onClick={handleCopyCertificateImage}
+                  className={`w-full py-3 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:opacity-50 ${
+                    copiedWaImage
+                      ? 'bg-emerald-600 text-white font-extrabold'
+                      : 'bg-white hover:bg-amber-100/70 text-amber-950 border border-amber-300'
+                  }`}
                 >
-                  <i className="fa-solid fa-image text-xs" aria-hidden="true" />
-                  <span>Guardar PNG</span>
+                  {copiedWaImage ? (
+                    <>
+                      <Check className="w-4 h-4 stroke-[3]" />
+                      <span>Imagen Copiada en el Portapapeles</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4 text-[#ffb700]" />
+                      <span>Hacer Clic para Copiar Imagen</span>
+                    </>
+                  )}
                 </button>
-              )}
+              </div>
+
+              {/* Paso 2: Abrir Chat Directo de WhatsApp */}
+              <div className="p-3.5 bg-amber-50/50 rounded-xl border border-amber-200/90 space-y-2">
+                <span className="text-xs font-bold text-amber-950 flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-full bg-[#25D366] text-white flex items-center justify-center text-[11px] font-black">
+                    2
+                  </span>
+                  Abrir chat y presionar Pegar (Ctrl + V)
+                </span>
+
+                <button
+                  type="button"
+                  onClick={handleOpenWinnerWhatsApp}
+                  className="w-full py-3.5 px-4 bg-[#25D366] hover:bg-[#1ebe5d] text-white font-black rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+                >
+                  <i className="fa-brands fa-whatsapp text-lg" aria-hidden="true" />
+                  <span>Abrir Chat por WhatsApp</span>
+                </button>
+
+                {hasOpenedWaChat && (
+                  <p className="text-[11px] text-emerald-800 text-center pt-1 font-semibold">
+                    ✓ Chat abierto. Presiona{' '}
+                    <kbd className="bg-amber-100 px-1 py-0.5 rounded text-amber-900 font-mono font-bold">
+                      Ctrl + V
+                    </kbd>{' '}
+                    y Enviar.
+                  </p>
+                )}
+              </div>
+
+              {/* Export alternatives: PDF and PNG + Close */}
+              <div className="flex items-center justify-between pt-2 border-t border-amber-100 gap-2">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => exportCertificate(whatsAppWinner)}
+                    className="text-[11px] font-bold text-amber-900 hover:text-amber-950 flex items-center gap-1 cursor-pointer bg-amber-100/60 hover:bg-amber-100 px-2.5 py-1.5 rounded-lg"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-[#d97706]" />
+                    <span>Certificado PDF</span>
+                  </button>
+                  {waImageBlob && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerBlobDownload(waImageBlob, waImageFileName);
+                        success('Certificado descargado en imagen PNG.');
+                      }}
+                      className="text-[11px] font-bold text-amber-900 hover:text-amber-950 flex items-center gap-1 cursor-pointer bg-amber-100/60 hover:bg-amber-100 px-2.5 py-1.5 rounded-lg"
+                    >
+                      <Download className="w-3.5 h-3.5 text-[#ffb700]" />
+                      <span>Certificado PNG</span>
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setWhatsAppWinner(null)}
+                  className="px-3.5 py-1.5 bg-amber-100/80 hover:bg-amber-200 text-amber-950 rounded-lg text-xs font-bold cursor-pointer"
+                >
+                  Listo
+                </button>
+              </div>
             </div>
           </div>
         </div>
