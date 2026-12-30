@@ -52,6 +52,8 @@ interface SessionsViewProps {
   activeSessionId: string | null;
   customization: Customization;
   onNextStep?: () => void;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }
 
 export default function SessionsView({
@@ -64,6 +66,8 @@ export default function SessionsView({
   onSaveNewSession,
   onDeleteSession,
   activeSessionId,
+  canEdit = true,
+  canDelete = true,
 }: SessionsViewProps) {
   const { success, error, confirm } = useNotification();
   const [newSessionName, setNewSessionName] = useState('');
@@ -361,20 +365,24 @@ export default function SessionsView({
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="clay-btn-primary min-h-10 flex items-center gap-1.5 px-4 py-2 text-xs cursor-pointer"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>Nuevo Sorteo</span>
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="clay-btn-primary min-h-10 flex items-center gap-1.5 px-4 py-2 text-xs cursor-pointer"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              <span>Nuevo Sorteo</span>
+            </button>
+          )}
 
-          <ActionMenu
-            label="Más"
-            ariaLabel="Más acciones de sorteos"
-            items={sessionOverflowItems}
-          />
+          {canEdit && (
+            <ActionMenu
+              label="Más"
+              ariaLabel="Más acciones de sorteos"
+              items={sessionOverflowItems}
+            />
+          )}
         </div>
       </div>
 
@@ -467,24 +475,30 @@ export default function SessionsView({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-0.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(session)}
-                        className="p-2 text-[#7C6E65] hover:text-[var(--text-main)] rounded-full hover:bg-[#FAF6F3] cursor-pointer"
-                        title="Editar nombre, logo o permisos de vendedores"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(session.id, session.name)}
-                        className="p-2 text-[#A6978D] hover:text-rose-600 rounded-full hover:bg-rose-50 cursor-pointer"
-                        title="Eliminar sorteo"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
+                    {(canEdit || canDelete) && (
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(session)}
+                            className="p-2 text-[#7C6E65] hover:text-[var(--text-main)] rounded-full hover:bg-[#FAF6F3] cursor-pointer"
+                            title="Editar nombre, logo o permisos de vendedores"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+                        )}
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(session.id, session.name)}
+                            className="p-2 text-[#A6978D] hover:text-rose-600 rounded-full hover:bg-rose-50 cursor-pointer"
+                            title="Eliminar sorteo"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {/* Status Badges */}

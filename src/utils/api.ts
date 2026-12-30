@@ -1,6 +1,6 @@
 import type { Customization, Participant, RaffleSession } from '../types';
 import type { Ticket } from '../types/ticket';
-import type { AuthUser, UserRole } from './auth';
+import type { AuthUser, OperatorPermissions, UserRole } from './auth';
 
 export interface AppStateResponse {
   sessions: RaffleSession[];
@@ -19,6 +19,7 @@ export interface ManagedUser {
   active: number;
   ticket_range_start: number | null;
   ticket_range_end: number | null;
+  permissions?: OperatorPermissions;
   created_at: string;
 }
 
@@ -210,6 +211,7 @@ export async function createUserApi(payload: {
   role: UserRole;
   ticketRangeStart?: number | null;
   ticketRangeEnd?: number | null;
+  permissions?: OperatorPermissions;
 }): Promise<ManagedUser> {
   const data = await apiFetch<{ user: ManagedUser }>('/api/admin/users', {
     method: 'POST',
@@ -227,6 +229,7 @@ export async function updateUserApi(
     newPassword?: string;
     ticketRangeStart?: number | null;
     ticketRangeEnd?: number | null;
+    permissions?: OperatorPermissions;
   }
 ): Promise<void> {
   await apiFetch(`/api/admin/users/${id}`, {

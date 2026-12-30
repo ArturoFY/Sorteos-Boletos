@@ -1,5 +1,59 @@
 export type UserRole = 'superadmin' | 'admin' | 'operator';
 
+export interface OperatorPermissions {
+  tabs: {
+    sessions: boolean;
+    tickets: boolean;
+    participants: boolean;
+    prizes: boolean;
+    raffle: boolean;
+    history: boolean;
+  };
+  actions: {
+    share: boolean;
+    edit: boolean;
+    delete: boolean;
+    export: boolean;
+    runRaffle: boolean;
+  };
+}
+
+export const DEFAULT_OPERATOR_PERMISSIONS: OperatorPermissions = {
+  tabs: {
+    sessions: false,
+    tickets: true,
+    participants: false,
+    prizes: false,
+    raffle: false,
+    history: false,
+  },
+  actions: {
+    share: true,
+    edit: false,
+    delete: false,
+    export: false,
+    runRaffle: false,
+  },
+};
+
+export const FULL_ADMIN_PERMISSIONS: OperatorPermissions = {
+  tabs: {
+    sessions: true,
+    tickets: true,
+    participants: true,
+    prizes: true,
+    raffle: true,
+    history: true,
+  },
+  actions: {
+    share: true,
+    edit: true,
+    delete: true,
+    export: true,
+    runRaffle: true,
+  },
+};
+
 export interface AuthUser {
   email: string;
   name: string;
@@ -9,6 +63,32 @@ export interface AuthUser {
   tenantName: string;
   ticketRangeStart?: number | null;
   ticketRangeEnd?: number | null;
+  permissions?: OperatorPermissions;
+}
+
+export function getEffectivePermissions(user?: AuthUser | null): OperatorPermissions {
+  if (!user || user.role === 'admin' || user.role === 'superadmin') {
+    return FULL_ADMIN_PERMISSIONS;
+  }
+  const p = user.permissions;
+  if (!p) return DEFAULT_OPERATOR_PERMISSIONS;
+  return {
+    tabs: {
+      sessions: Boolean(p.tabs?.sessions),
+      tickets: p.tabs?.tickets !== undefined ? Boolean(p.tabs.tickets) : true,
+      participants: Boolean(p.tabs?.participants),
+      prizes: Boolean(p.tabs?.prizes),
+      raffle: Boolean(p.tabs?.raffle),
+      history: Boolean(p.tabs?.history),
+    },
+    actions: {
+      share: p.actions?.share !== undefined ? Boolean(p.actions.share) : true,
+      edit: Boolean(p.actions?.edit),
+      delete: Boolean(p.actions?.delete),
+      export: Boolean(p.actions?.export),
+      runRaffle: Boolean(p.actions?.runRaffle),
+    },
+  };
 }
 
 export interface AuthSession {

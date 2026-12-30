@@ -397,14 +397,14 @@ export interface CorporateCertificateOptions {
  * featuring the company logo, clean executive layout, optional prize image,
  * and zero unnecessary technical text (no seed / attempt / generic app branding).
  */
-export async function generateCorporateCertificatePdf({
+async function buildCorporateCertificatePdfDoc({
   winner,
   customization,
   tenantName,
   sessionName,
   prizeImageUrl,
   getUnencryptedParticipant,
-}: CorporateCertificateOptions): Promise<void> {
+}: CorporateCertificateOptions): Promise<{ doc: jsPDF; fileName: string }> {
   const doc = new jsPDF({
     orientation: 'landscape',
     unit: 'mm',
@@ -619,5 +619,326 @@ export async function generateCorporateCertificatePdf({
     .replace(/^-+|-+$/g, '')
     .slice(0, 28) || 'ganador';
 
-  doc.save(`certificado-${safeWinnerSlug}-${Date.now()}.pdf`);
+  const fileName = `certificado-${safeWinnerSlug}-${Date.now()}.pdf`;
+  return { doc, fileName };
+}
+
+export async function generateCorporateCertificatePdf(
+  options: CorporateCertificateOptions
+): Promise<void> {
+  const { doc, fileName } = await buildCorporateCertificatePdfDoc(options);
+  doc.save(fileName);
+}
+
+export async function generateCorporateCertificatePdfBlob(
+  options: CorporateCertificateOptions
+): Promise<{ blob: Blob; fileName: string }> {
+  const { doc, fileName } = await buildCorporateCertificatePdfDoc(options);
+  const blob = doc.output('blob');
+  return { blob, fileName };
+}
+
+function rgbStr(rgb: [number, number, number]): string {
+  return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+}
+
+function drawRoundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
+function loadHtmlImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    if (!src.startsWith('data:')) {
+      img.crossOrigin = 'anonymous';
+    }
+    const timeout = window.setTimeout(() => resolve(null), 5000);
+    img.onload = () => {
+      window.clearTimeout(timeout);
+      resolve(img);
+    };
+    img.onerror = () => {
+      window.clearTimeout(timeout);
+      resolve(null);
+    };
+    img.src = src;
+  });
+}
+
+/**
+ * Renders the corporate Winner Certificate as a crisp 1754x1240 PNG image
+ * ideal for instant WhatsApp sharing and mobile preview.
+ */
+export async function generateCorporateCertificateImage({
+  winner,
+  customization,
+  tenantName,
+  sessionName,
+  prizeImageUrl,
+  getUnencryptedParticipant,
+}: CorporateCertificateOptions): Promise<{ dataUrl: string; blob: Blob; fileName: string }> {
+  const W = 1754;
+  const H = 1240;
+  const cx = W / 2;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('No se pudo inicializar el lienzo para la imagen.');
+  }
+
+  const primary = hexToRgb(customization.primaryColor, [242, 101, 34]);
+  const secondary = hexToRgb(customization.secondaryColor, [255, 194, 61]);
+  const primaryTint = blendWithWhite(primary, 0.92);
+  const darkInk: [number, number, number] = [38, 30, 25];
+  const mutedInk: [number, number, number] = [115, 103, 95];
+
+  const companyLabel = (tenantName || '').trim();
+  const eventLabel = (sessionName || '').trim();
+  const rawP = getUnencryptedParticipant(winner);
+  const winnerName = String(getParticipantName(rawP) || 'Participante').trim();
+  const prizeName = String(winner.prize?.name || 'Premio').trim();
+  const effectivePrizeImg = prizeImageUrl || winner.prize?.imageUrl || null;
+
+  const [logoLoaded, prizeLoaded] = await Promise.all([
+    loadImageAsPngDataUrl(customization.logoUrl),
+    loadImageAsPngDataUrl(effectivePrizeImg),
+  ]);
+  const [logoEl, prizeEl] = await Promise.all([
+    logoLoaded ? loadHtmlImage(logoLoaded.dataUrl) : Promise.resolve(null),
+    prizeLoaded ? loadHtmlImage(prizeLoaded.dataUrl) : Promise.resolve(null),
+  ]);
+
+  // Warm cream mat
+  ctx.fillStyle = '#FDF9F5';
+  ctx.fillRect(0, 0, W, H);
+
+  // Inner pure white card
+  const pad = 65;
+  drawRoundedRectPath(ctx, pad, pad, W - pad * 2, H - pad * 2, 26);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = rgbStr(primary);
+  ctx.stroke();
+
+  // Inner subtle secondary frame
+  const pad2 = 92;
+  drawRoundedRectPath(ctx, pad2, pad2, W - pad2 * 2, H - pad2 * 2, 16);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = rgbStr(secondary);
+  ctx.stroke();
+
+  // Top & Bottom brand ribbons inside frame
+  ctx.fillStyle = rgbStr(primary);
+  ctx.fillRect(pad2, pad2, W - pad2 * 2, 18);
+  ctx.fillStyle = rgbStr(secondary);
+  ctx.fillRect(pad2, H - pad2 - 12, W - pad2 * 2, 12);
+
+  // Geometric corner triangles
+  const corner = 58;
+  ctx.fillStyle = rgbStr(primary);
+  ctx.beginPath();
+  ctx.moveTo(pad2, pad2 + 18);
+  ctx.lineTo(pad2 + corner, pad2 + 18);
+  ctx.lineTo(pad2, pad2 + 18 + corner);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(W - pad2, pad2 + 18);
+  ctx.lineTo(W - pad2 - corner, pad2 + 18);
+  ctx.lineTo(W - pad2, pad2 + 18 + corner);
+  ctx.closePath();
+  ctx.fill();
+
+  const fontStack = "'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif";
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  let cursorY = 165;
+
+  if (logoEl && logoLoaded) {
+    const fitted = fitDimensions(logoLoaded.width, logoLoaded.height, 260, 120);
+    ctx.drawImage(logoEl, cx - fitted.w / 2, cursorY, fitted.w, fitted.h);
+    cursorY += fitted.h + 36;
+  }
+
+  if (companyLabel) {
+    ctx.font = `800 ${logoEl ? 28 : 38}px ${fontStack}`;
+    ctx.fillStyle = rgbStr(mutedInk);
+    ctx.fillText(companyLabel.toUpperCase(), cx, cursorY);
+    cursorY += logoEl ? 54 : 66;
+  } else if (!logoEl) {
+    cursorY += 48;
+  }
+
+  // Title
+  ctx.font = `900 72px ${fontStack}`;
+  ctx.fillStyle = rgbStr(primary);
+  ctx.fillText('CERTIFICADO DE GANADOR', cx, cursorY + 24);
+
+  // Divider
+  const dividerY = cursorY + 72;
+  ctx.strokeStyle = rgbStr(secondary);
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(cx - 220, dividerY);
+  ctx.lineTo(cx + 220, dividerY);
+  ctx.stroke();
+
+  // Intro
+  const introY = dividerY + 62;
+  ctx.font = `500 32px ${fontStack}`;
+  ctx.fillStyle = rgbStr(mutedInk);
+  ctx.fillText('Se otorga el presente reconocimiento a:', cx, introY);
+
+  // Winner name (auto-fit)
+  let namePx = 80;
+  const maxNameW = W - 360;
+  ctx.font = `900 ${namePx}px ${fontStack}`;
+  while (ctx.measureText(winnerName).width > maxNameW && namePx > 42) {
+    namePx -= 3;
+    ctx.font = `900 ${namePx}px ${fontStack}`;
+  }
+  const nameY = introY + 86;
+  ctx.fillStyle = rgbStr(darkInk);
+  ctx.fillText(winnerName, cx, nameY);
+
+  // Subtle line under name
+  const underNameY = nameY + 56;
+  ctx.strokeStyle = '#E8DFD8';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(cx - 420, underNameY);
+  ctx.lineTo(cx + 420, underNameY);
+  ctx.stroke();
+
+  // Prize highlight card
+  const boxW = 1160;
+  const boxH = 180;
+  const boxX = cx - boxW / 2;
+  const boxY = underNameY + 42;
+
+  drawRoundedRectPath(ctx, boxX, boxY, boxW, boxH, 22);
+  ctx.fillStyle = rgbStr(primaryTint);
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = rgbStr(primary);
+  ctx.stroke();
+
+  // Left accent bar inside prize card
+  drawRoundedRectPath(ctx, boxX, boxY, 18, boxH, 10);
+  ctx.fillStyle = rgbStr(primary);
+  ctx.fill();
+
+  let prizeTextCenterX = cx;
+  let prizeMaxW = boxW - 110;
+
+  if (prizeEl && prizeLoaded) {
+    const thumbSize = 132;
+    const thumbX = boxX + 46;
+    const thumbY = boxY + (boxH - thumbSize) / 2;
+    drawRoundedRectPath(ctx, thumbX, thumbY, thumbSize, thumbSize, 16);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    const fittedPrize = fitDimensions(prizeLoaded.width, prizeLoaded.height, thumbSize - 12, thumbSize - 12);
+    ctx.drawImage(
+      prizeEl,
+      thumbX + (thumbSize - fittedPrize.w) / 2,
+      thumbY + (thumbSize - fittedPrize.h) / 2,
+      fittedPrize.w,
+      fittedPrize.h
+    );
+    prizeTextCenterX = cx + 60;
+    prizeMaxW = boxW - 260;
+  }
+
+  ctx.font = `800 24px ${fontStack}`;
+  ctx.fillStyle = rgbStr(mutedInk);
+  ctx.fillText('PREMIO OBTENIDO', prizeTextCenterX, boxY + 54);
+
+  let prizePx = 54;
+  ctx.font = `900 ${prizePx}px ${fontStack}`;
+  while (ctx.measureText(prizeName).width > prizeMaxW && prizePx > 30) {
+    prizePx -= 2;
+    ctx.font = `900 ${prizePx}px ${fontStack}`;
+  }
+  ctx.fillStyle = rgbStr(primary);
+  ctx.fillText(prizeName, prizeTextCenterX, boxY + 120);
+
+  // Footer: Date & Organization Signature
+  const footerY = H - 210;
+  const leftX = 410;
+  const rightX = W - 410;
+
+  ctx.font = `700 28px ${fontStack}`;
+  ctx.fillStyle = rgbStr(darkInk);
+  ctx.fillText(formatSpanishDateLong(winner.date), leftX, footerY - 12);
+
+  ctx.strokeStyle = '#C3B9B2';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(leftX - 210, footerY + 14);
+  ctx.lineTo(leftX + 210, footerY + 14);
+  ctx.stroke();
+
+  ctx.font = `500 24px ${fontStack}`;
+  ctx.fillStyle = rgbStr(mutedInk);
+  ctx.fillText(eventLabel ? eventLabel.slice(0, 42) : 'Fecha del Sorteo', leftX, footerY + 46);
+
+  ctx.beginPath();
+  ctx.moveTo(rightX - 210, footerY + 14);
+  ctx.lineTo(rightX + 210, footerY + 14);
+  ctx.stroke();
+
+  ctx.font = `700 27px ${fontStack}`;
+  ctx.fillStyle = rgbStr(darkInk);
+  ctx.fillText(companyLabel || 'Organización Oficial', rightX, footerY + 46);
+
+  ctx.font = `500 22px ${fontStack}`;
+  ctx.fillStyle = rgbStr(mutedInk);
+  ctx.fillText('Firma y Sello Oficial', rightX, footerY + 76);
+
+  const dataUrl = canvas.toDataURL('image/png');
+  const blob: Blob = await new Promise((resolve, reject) => {
+    canvas.toBlob((b) => {
+      if (b) resolve(b);
+      else reject(new Error('No se pudo exportar la imagen PNG.'));
+    }, 'image/png');
+  });
+
+  const safeWinnerSlug = winnerName
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 28) || 'ganador';
+
+  return {
+    dataUrl,
+    blob,
+    fileName: `certificado-${safeWinnerSlug}-${Date.now()}.png`,
+  };
 }

@@ -34,6 +34,8 @@ interface RaffleViewProps {
   onLiveScreenUpdate?: (state: Omit<LiveScreenState, 'roomCode'>) => void;
   onOpenShareScreen?: () => void;
   viewerCount?: number;
+  canRunRaffle?: boolean;
+  canShare?: boolean;
 }
 
 /**
@@ -80,7 +82,9 @@ export default function RaffleView({
   onGoToHistory,
   onLiveScreenUpdate,
   onOpenShareScreen,
-  viewerCount = 0
+  viewerCount = 0,
+  canRunRaffle = true,
+  canShare = true
 }: RaffleViewProps) {
   const { success, info, warning } = useNotification();
 
@@ -516,7 +520,7 @@ export default function RaffleView({
     <div className="w-full flex flex-col items-center justify-center relative animate-in fade-in duration-500">
       {/* Top Action Bar inside RaffleView */}
       <div className="w-full flex items-center justify-end gap-2 mb-4">
-        {onOpenShareScreen && (
+        {onOpenShareScreen && canShare && (
           <button
             onClick={onOpenShareScreen}
             className="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 text-slate-700 font-bold text-xs flex items-center gap-2 shadow-2xs transition-all cursor-pointer"
@@ -627,7 +631,7 @@ export default function RaffleView({
             {/* Start Button */}
             <button 
               onClick={startRaffle}
-              disabled={!selectedPrizeId || (selectedPrizeStock !== null && selectedPrizeStock.remaining <= 0)}
+              disabled={!canRunRaffle || !selectedPrizeId || (selectedPrizeStock !== null && selectedPrizeStock.remaining <= 0)}
               className="group relative w-full py-4 sm:py-4.5 rounded-2xl font-black text-white text-lg sm:text-xl shadow-lg transition-all hover:scale-[1.01] hover:shadow-xl overflow-hidden flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               style={{ 
                 background: `linear-gradient(135deg, ${customization.primaryColor}, ${customization.secondaryColor})` 
@@ -635,7 +639,9 @@ export default function RaffleView({
             >
               <Play className="w-6 h-6 fill-white" />
               <span>
-                {selectedPrizeStock && selectedPrizeStock.remaining <= 0
+                {!canRunRaffle
+                  ? 'Solo Lectura (Sin permiso para sortear)'
+                  : selectedPrizeStock && selectedPrizeStock.remaining <= 0
                   ? 'Premio Agotado'
                   : 'Girar y Sortear'}
               </span>

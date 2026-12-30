@@ -4,6 +4,104 @@ import { db, DEFAULT_TENANT_ID } from './db.ts';
 
 export type UserRole = 'superadmin' | 'admin' | 'operator';
 
+export interface OperatorPermissions {
+  tabs: {
+    sessions: boolean;
+    tickets: boolean;
+    participants: boolean;
+    prizes: boolean;
+    raffle: boolean;
+    history: boolean;
+  };
+  actions: {
+    share: boolean;
+    edit: boolean;
+    delete: boolean;
+    export: boolean;
+    runRaffle: boolean;
+  };
+}
+
+export const DEFAULT_OPERATOR_PERMISSIONS: OperatorPermissions = {
+  tabs: {
+    sessions: false,
+    tickets: true,
+    participants: false,
+    prizes: false,
+    raffle: false,
+    history: false,
+  },
+  actions: {
+    share: true,
+    edit: false,
+    delete: false,
+    export: false,
+    runRaffle: false,
+  },
+};
+
+export const FULL_ADMIN_PERMISSIONS: OperatorPermissions = {
+  tabs: {
+    sessions: true,
+    tickets: true,
+    participants: true,
+    prizes: true,
+    raffle: true,
+    history: true,
+  },
+  actions: {
+    share: true,
+    edit: true,
+    delete: true,
+    export: true,
+    runRaffle: true,
+  },
+};
+
+export function normalizeOperatorPermissions(raw: unknown, role: UserRole = 'operator'): OperatorPermissions {
+  if (role === 'admin' || role === 'superadmin') {
+    return FULL_ADMIN_PERMISSIONS;
+  }
+  let parsed: any = raw;
+  if (typeof raw === 'string') {
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      parsed = null;
+    }
+  }
+  if (!parsed || typeof parsed !== 'object') {
+    return {
+      tabs: { ...DEFAULT_OPERATOR_PERMISSIONS.tabs },
+      actions: { ...DEFAULT_OPERATOR_PERMISSIONS.actions },
+    };
+  }
+  const t = parsed.tabs && typeof parsed.tabs === 'object' ? parsed.tabs : {};
+  const a = parsed.actions && typeof parsed.actions === 'object' ? parsed.actions : {};
+  const result: OperatorPermissions = {
+    tabs: {
+      sessions: Boolean(t.sessions),
+      tickets: t.tickets !== undefined ? Boolean(t.tickets) : true,
+      participants: Boolean(t.participants),
+      prizes: Boolean(t.prizes),
+      raffle: Boolean(t.raffle),
+      history: Boolean(t.history),
+    },
+    actions: {
+      share: a.share !== undefined ? Boolean(a.share) : true,
+      edit: Boolean(a.edit),
+      delete: Boolean(a.delete),
+      export: Boolean(a.export),
+      runRaffle: Boolean(a.runRaffle),
+    },
+  };
+  // Ensure at least one tab is accessible
+  if (!Object.values(result.tabs).some(Boolean)) {
+    result.tabs.tickets = true;
+  }
+  return result;
+}
+
 export const SESSION_COOKIE_NAME = 'sorteos_sid';
 const SHORT_SESSION_MS = 12 * 60 * 60 * 1000; // 12 hours
 const REMEMBER_SESSION_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
@@ -22,6 +120,7 @@ export interface AuthUserContext {
   activeTenantId: string;
   ticketRangeStart: number | null;
   ticketRangeEnd: number | null;
+  permissions: OperatorPermissions;
 }
 
 export interface AuthenticatedRequest extends Request {
@@ -171,12 +270,13 @@ export function verifyUserCredentials(
   name: string;
   ticketRangeStart: number | null;
   ticketRangeEnd: number | null;
+  permissions: OperatorPermissions;
 } | null {
   const normalized = email.trim().toLowerCase();
   const row = db
     .prepare(
       `SELECT u.email, u.password_hash, u.tenant_id, u.role, u.name, u.active,
-              u.ticket_range_start, u.ticket_range_end, t.active as tenant_active
+              u.ticket_range_start, u.ticket_range_end, u.permissions_json, t.active as tenant_active
        FROM users u
        LEFT JOIN tenants t ON t.id = u.tenant_id
        WHERE u.email = ?`
@@ -191,6 +291,7 @@ export function verifyUserCredentials(
         active: number;
         ticket_range_start: number | null;
         ticket_range_end: number | null;
+        permissions_json: string | null;
         tenant_active: number | null;
       }
     | undefined;
@@ -200,13 +301,15 @@ export function verifyUserCredentials(
   if (row.role !== 'superadmin' && row.tenant_active === 0) return null;
   if (!verifyPassword(password, row.password_hash)) return null;
 
+  const resolvedRole: UserRole = row.role || 'admin';
   return {
     email: row.email,
     tenantId: row.tenant_id || DEFAULT_TENANT_ID,
-    role: row.role || 'admin',
+    role: resolvedRole,
     name: row.name || 'Administrador',
     ticketRangeStart: row.ticket_range_start ?? null,
     ticketRangeEnd: row.ticket_range_end ?? null,
+    permissions: normalizeOperatorPermissions(row.permissions_json, resolvedRole),
   };
 }
 
@@ -258,7 +361,7 @@ export function getAuthContextFromToken(token?: string): AuthUserContext | null 
     .prepare(
       `SELECT s.user_email, s.active_tenant_id, s.expires_at,
               u.name, u.role, u.tenant_id, u.active as user_active,
-              u.ticket_range_start, u.ticket_range_end,
+              u.ticket_range_start, u.ticket_range_end, u.permissions_json,
               t.name as tenant_name, t.active as tenant_active
        FROM auth_sessions s
        JOIN users u ON u.email = s.user_email
@@ -276,6 +379,7 @@ export function getAuthContextFromToken(token?: string): AuthUserContext | null 
         user_active: number;
         ticket_range_start: number | null;
         ticket_range_end: number | null;
+        permissions_json: string | null;
         tenant_name: string | null;
         tenant_active: number | null;
       }
@@ -292,16 +396,18 @@ export function getAuthContextFromToken(token?: string): AuthUserContext | null 
 
   const effectiveTenantId =
     row.role === 'superadmin' && row.active_tenant_id ? row.active_tenant_id : row.tenant_id;
+  const resolvedRole: UserRole = row.role || 'admin';
 
   return {
     email: row.user_email,
     name: row.name || 'Administrador',
-    role: row.role || 'admin',
+    role: resolvedRole,
     tenantId: effectiveTenantId || DEFAULT_TENANT_ID,
     activeTenantId: effectiveTenantId || DEFAULT_TENANT_ID,
     tenantName: row.tenant_name || 'Vida C Plus',
     ticketRangeStart: row.ticket_range_start ?? null,
     ticketRangeEnd: row.ticket_range_end ?? null,
+    permissions: normalizeOperatorPermissions(row.permissions_json, resolvedRole),
   };
 }
 

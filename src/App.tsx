@@ -7,7 +7,13 @@ import TopHeader from './components/TopHeader';
 import MobileBottomNav from './components/MobileBottomNav';
 import PasswordModal from './components/PasswordModal';
 import ShareScreenModal from './components/ShareScreenModal';
-import { AuthUser, fetchAuthSession, logoutSession } from './utils/auth';
+import {
+  AuthUser,
+  fetchAuthSession,
+  getEffectivePermissions,
+  logoutSession,
+  OperatorPermissions,
+} from './utils/auth';
 import {
   createOrSaveSessionApi,
   deleteSessionApi,
@@ -116,6 +122,12 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
   const userEmail = authUser?.email || null;
   const userRole = authUser?.role || 'admin';
   const tenantName = authUser?.tenantName || 'Vida C Plus';
+  const userPermissions = useMemo(() => getEffectivePermissions(authUser), [authUser]);
+  const canMutateSession =
+    userRole !== 'operator' ||
+    userPermissions.actions.edit ||
+    userPermissions.actions.delete ||
+    userPermissions.actions.runRaffle;
 
   const [currentTab, setCurrentTab] = useState('sessions');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
@@ -301,9 +313,9 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
     }
   }, [isSidebarCollapsed]);
 
-  // 3. Auto-sync active session changes to SQLite (admin/superadmin only; tickets sync atomically via ticket API)
+  // 3. Auto-sync active session changes to SQLite (admins or operators with write/raffle permissions)
   useEffect(() => {
-    if (!isAuthenticated || !isDataLoaded || !activeSessionId || userRole === 'operator') return;
+    if (!isAuthenticated || !isDataLoaded || !activeSessionId || !canMutateSession) return;
 
     if (skipNextSessionSyncRef.current) {
       skipNextSessionSyncRef.current = false;
@@ -517,9 +529,13 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
     return { ...customization, logoUrl: sessionLogo };
   }, [customization, config.sessionLogoUrl, activeSession?.config?.sessionLogoUrl]);
 
-  // Initialize ScreenSyncHost for admins
+  // Initialize ScreenSyncHost for admins and operators with raffle access
   useEffect(() => {
-    if (!isAuthenticated || viewerRoomCode || userRole === 'operator') return;
+    const canHostScreen =
+      userRole !== 'operator' ||
+      userPermissions.tabs.raffle ||
+      userPermissions.actions.runRaffle;
+    if (!isAuthenticated || viewerRoomCode || !canHostScreen) return;
 
     const host = new ScreenSyncHost(roomCode, {
       onViewerCountChange: (count) => setViewerCount(count),
@@ -531,7 +547,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
       host.destroy();
       screenHostRef.current = null;
     };
-  }, [isAuthenticated, viewerRoomCode, userRole, roomCode]);
+  }, [isAuthenticated, viewerRoomCode, userRole, userPermissions, roomCode]);
 
   // Publish baseline idle state
   useEffect(() => {
@@ -815,7 +831,24 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
   };
 
   const verifyCode = getVerifyCodeFromPath(pathname);
-  const effectiveTab = userRole === 'operator' ? 'tickets' : currentTab;
+  const effectiveTab = useMemo(() => {
+    if (userRole !== 'operator') return currentTab;
+    const allowedOrder: Array<keyof OperatorPermissions['tabs']> = [
+      'tickets',
+      'participants',
+      'history',
+      'prizes',
+      'raffle',
+      'sessions',
+    ];
+    if (
+      allowedOrder.includes(currentTab as keyof OperatorPermissions['tabs']) &&
+      userPermissions.tabs[currentTab as keyof OperatorPermissions['tabs']]
+    ) {
+      return currentTab;
+    }
+    return allowedOrder.find((t) => userPermissions.tabs[t]) || 'tickets';
+  }, [userRole, currentTab, userPermissions]);
 
   // Dynamic WCAG 2.4.2 SPA document title
   useEffect(() => {
@@ -936,6 +969,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
         customization={customization}
         userEmail={userEmail}
         userRole={userRole}
+        userPermissions={userPermissions}
         tenantName={tenantName}
         onLogout={handleLogout}
         isCollapsed={isSidebarCollapsed}
@@ -1003,6 +1037,8 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
                 activeSessionId={activeSessionId}
                 customization={customization}
                 onNextStep={() => setCurrentTab('tickets')}
+                canEdit={userPermissions.actions.edit}
+                canDelete={userPermissions.actions.delete}
               />
             )}
 
@@ -1036,6 +1072,8 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
                 setConfig={setConfig}
                 customization={effectiveCustomization}
                 onNextStep={() => setCurrentTab('prizes')}
+                canEdit={userPermissions.actions.edit}
+                canDelete={userPermissions.actions.delete}
               />
             )}
 
@@ -1046,6 +1084,8 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
                 winners={winners}
                 customization={effectiveCustomization}
                 onNextStep={() => setCurrentTab('raffle')}
+                canEdit={userPermissions.actions.edit}
+                canDelete={userPermissions.actions.delete}
               />
             )}
 
@@ -1063,6 +1103,8 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
                 onLiveScreenUpdate={handleLiveScreenUpdate}
                 onOpenShareScreen={() => setIsShareScreenModalOpen(true)}
                 viewerCount={viewerCount}
+                canRunRaffle={userPermissions.actions.runRaffle}
+                canShare={userPermissions.actions.share}
               />
             )}
 
@@ -1078,6 +1120,9 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
                 tenantName={tenantName}
                 sessionName={activeSession?.name}
                 prizes={prizes}
+                canShare={userPermissions.actions.share}
+                canExport={userPermissions.actions.export}
+                canDelete={userPermissions.actions.delete}
               />
             )}
 
@@ -1112,6 +1157,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
         setCurrentTab={handleSelectTab}
         customization={customization}
         userRole={userRole}
+        userPermissions={userPermissions}
         stats={{
           ticketsCount: tickets.length,
           participantsCount: rawParticipants.length,

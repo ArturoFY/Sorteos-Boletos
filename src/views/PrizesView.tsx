@@ -10,9 +10,18 @@ interface PrizesViewProps {
   winners?: WinnerRecord[];
   customization: Customization;
   onNextStep?: () => void;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }
 
-export default function PrizesView({ prizes, setPrizes, winners = [], onNextStep }: PrizesViewProps) {
+export default function PrizesView({
+  prizes,
+  setPrizes,
+  winners = [],
+  onNextStep,
+  canEdit = true,
+  canDelete = true,
+}: PrizesViewProps) {
   const { success, warning, error } = useNotification();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
@@ -446,45 +455,51 @@ export default function PrizesView({ prizes, setPrizes, winners = [], onNextStep
 
                       <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
                         {/* Quick stock stepper */}
-                        <div className="flex items-center border border-[#F0E6DF] rounded-full bg-[#FAF6F3] overflow-hidden mr-1">
-                          <button
-                            type="button"
-                            onClick={() => handleAdjustQuantity(prize.id, -1)}
-                            disabled={totalQty <= Math.max(1, awarded)}
-                            className="p-2 text-[#6B5D54] hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-                            title="Reducir stock"
-                          >
-                            <Minus className="w-3.5 h-3.5" />
-                          </button>
-                          <span className="px-2.5 sm:px-3 text-xs font-bold text-[var(--text-main)] tabular-nums" title="Stock total configurado">
-                            {totalQty} u.
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleAdjustQuantity(prize.id, 1)}
-                            className="p-2 text-[#6B5D54] hover:bg-white cursor-pointer"
-                            title="Aumentar stock"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
+                        {canEdit && (
+                          <div className="flex items-center border border-[#F0E6DF] rounded-full bg-[#FAF6F3] overflow-hidden mr-1">
+                            <button
+                              type="button"
+                              onClick={() => handleAdjustQuantity(prize.id, -1)}
+                              disabled={totalQty <= Math.max(1, awarded)}
+                              className="p-2 text-[#6B5D54] hover:bg-white disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                              title="Reducir stock"
+                            >
+                              <Minus className="w-3.5 h-3.5" />
+                            </button>
+                            <span className="px-2.5 sm:px-3 text-xs font-bold text-[var(--text-main)] tabular-nums" title="Stock total configurado">
+                              {totalQty} u.
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleAdjustQuantity(prize.id, 1)}
+                              className="p-2 text-[#6B5D54] hover:bg-white cursor-pointer"
+                              title="Aumentar stock"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
 
-                        <button
-                          type="button"
-                          onClick={() => handleStartEdit(prize)}
-                          className="p-2 text-[#7C6E65] hover:text-[var(--text-main)] hover:bg-[#FAF6F3] rounded-full cursor-pointer"
-                          title="Editar premio o foto"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(prize.id)}
-                          className="p-2 text-rose-400 hover:text-rose-600 hover:bg-rose-50 rounded-full cursor-pointer"
-                          title="Eliminar premio"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => handleStartEdit(prize)}
+                            className="p-2 text-[#7C6E65] hover:text-[var(--text-main)] hover:bg-[#FAF6F3] rounded-full cursor-pointer"
+                            title="Editar premio o foto"
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                        )}
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(prize.id)}
+                            className="p-2 text-rose-400 hover:text-rose-600 hover:bg-rose-50 rounded-full cursor-pointer"
+                            title="Eliminar premio"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     </>
                   )}

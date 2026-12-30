@@ -12,6 +12,7 @@ import {
   getAuthContext,
   getClientIp,
   hashPassword,
+  normalizeOperatorPermissions,
   parseCookies,
   recordLoginAudit,
   recordLoginFailure,
@@ -240,11 +241,19 @@ function rowToSession(row: RaffleSessionRow, authUser?: AuthUserContext) {
     }
   }
 
-  let participants = isOperator ? [] : safeParseJson<any[]>(row.participants_json, []);
+  const operatorCanSeeParticipants =
+    !isOperator ||
+    Boolean(
+      authUser?.permissions?.tabs?.participants ||
+        authUser?.permissions?.tabs?.raffle ||
+        authUser?.permissions?.tabs?.history
+    );
+
+  let participants = operatorCanSeeParticipants ? safeParseJson<any[]>(row.participants_json, []) : [];
   let columns = safeParseJson<string[]>(row.columns_json, []);
 
   // Automatically self-heal any tickets missing from participants_json
-  if (!isOperator && allTickets.length > 0) {
+  if (operatorCanSeeParticipants && allTickets.length > 0) {
     const reconciled = reconcileTicketsWithParticipants(
       participants,
       columns,
@@ -253,7 +262,7 @@ function rowToSession(row: RaffleSessionRow, authUser?: AuthUserContext) {
     );
     participants = reconciled.participants;
     columns = reconciled.columns;
-    if (reconciled.changed) {
+    if (reconciled.changed && !isOperator) {
       try {
         db.prepare(
           'UPDATE raffle_sessions SET participants_json = ?, columns_json = ? WHERE id = ?'
@@ -473,6 +482,7 @@ export function createApiRouter(): Router {
         tenantName: tenantRow?.name || 'Vida C Plus',
         ticketRangeStart: verified.ticketRangeStart,
         ticketRangeEnd: verified.ticketRangeEnd,
+        permissions: verified.permissions,
       },
     });
   });
@@ -626,7 +636,14 @@ export function createApiRouter(): Router {
     res.status(201).json({ session: rowToSession(saved) });
   });
 
-  router.put('/sessions/:id', requireAuth, requireRole('superadmin', 'admin'), (req: AuthenticatedRequest, res) => {
+  router.put('/sessions/:id', requireAuth, (req: AuthenticatedRequest, res) => {
+    if (req.userRole === 'operator') {
+      const a = req.authUser?.permissions?.actions;
+      if (!a?.edit && !a?.delete && !a?.runRaffle) {
+        res.status(403).json({ error: 'No tienes permisos para modificar esta sesión.' });
+        return;
+      }
+    }
     const tenantId = req.tenantId!;
     const id = req.params.id;
     const existing = db
@@ -1286,7 +1303,7 @@ export function createApiRouter(): Router {
     const rows = db
       .prepare(
         `SELECT u.id, u.email, u.name, u.role, u.tenant_id, u.active,
-                u.ticket_range_start, u.ticket_range_end, u.created_at, t.name as tenant_name
+                u.ticket_range_start, u.ticket_range_end, u.permissions_json, u.created_at, t.name as tenant_name
          FROM users u
          LEFT JOIN tenants t ON t.id = u.tenant_id
          WHERE u.tenant_id = ?
@@ -1294,7 +1311,21 @@ export function createApiRouter(): Router {
       )
       .all(req.tenantId!) as unknown as any[];
 
-    res.json({ users: rows });
+    const users = rows.map((r) => ({
+      id: r.id,
+      email: r.email,
+      name: r.name,
+      role: r.role,
+      tenant_id: r.tenant_id,
+      tenant_name: r.tenant_name,
+      active: r.active,
+      ticket_range_start: r.ticket_range_start,
+      ticket_range_end: r.ticket_range_end,
+      permissions: normalizeOperatorPermissions(r.permissions_json, r.role),
+      created_at: r.created_at,
+    }));
+
+    res.json({ users });
   });
 
   router.post('/admin/users', requireAuth, requireRole('superadmin', 'admin'), (req: AuthenticatedRequest, res) => {
@@ -1351,25 +1382,33 @@ export function createApiRouter(): Router {
       return;
     }
 
+    const normalizedPermissions = normalizeOperatorPermissions(req.body?.permissions, role);
+    const permissionsJson = role === 'operator' ? JSON.stringify(normalizedPermissions) : null;
+
     const now = new Date().toISOString();
     db.prepare(
-      `INSERT INTO users (email, password_hash, tenant_id, role, name, active, ticket_range_start, ticket_range_end, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?)`
-    ).run(email, hashPassword(password), targetTenantId, role, name, ticketRangeStart, ticketRangeEnd, now, now);
+      `INSERT INTO users (email, password_hash, tenant_id, role, name, active, ticket_range_start, ticket_range_end, permissions_json, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`
+    ).run(email, hashPassword(password), targetTenantId, role, name, ticketRangeStart, ticketRangeEnd, permissionsJson, now, now);
 
     const created = db
       .prepare(
-        'SELECT id, email, name, role, tenant_id, active, ticket_range_start, ticket_range_end, created_at FROM users WHERE email = ?'
+        'SELECT id, email, name, role, tenant_id, active, ticket_range_start, ticket_range_end, permissions_json, created_at FROM users WHERE email = ?'
       )
-      .get(email);
+      .get(email) as any;
 
-    res.status(201).json({ user: created });
+    res.status(201).json({
+      user: {
+        ...created,
+        permissions: normalizeOperatorPermissions(created?.permissions_json, created?.role),
+      },
+    });
   });
 
   router.patch('/admin/users/:id', requireAuth, requireRole('superadmin', 'admin'), (req: AuthenticatedRequest, res) => {
     const userId = Number(req.params.id);
     const target = db
-      .prepare('SELECT id, email, role, tenant_id, active, name, ticket_range_start, ticket_range_end FROM users WHERE id = ?')
+      .prepare('SELECT id, email, role, tenant_id, active, name, ticket_range_start, ticket_range_end, permissions_json FROM users WHERE id = ?')
       .get(userId) as
       | {
           id: number;
@@ -1380,6 +1419,7 @@ export function createApiRouter(): Router {
           name: string;
           ticket_range_start: number | null;
           ticket_range_end: number | null;
+          permissions_json: string | null;
         }
       | undefined;
 
@@ -1426,15 +1466,24 @@ export function createApiRouter(): Router {
       return;
     }
 
+    const effectiveRole: UserRole = target.role === 'superadmin' ? 'superadmin' : role;
+    const permissionsJson =
+      req.body?.permissions !== undefined
+        ? effectiveRole === 'operator'
+          ? JSON.stringify(normalizeOperatorPermissions(req.body.permissions, 'operator'))
+          : null
+        : target.permissions_json;
+
     const now = new Date().toISOString();
     db.prepare(
-      'UPDATE users SET active = ?, name = ?, role = ?, ticket_range_start = ?, ticket_range_end = ?, updated_at = ? WHERE id = ?'
+      'UPDATE users SET active = ?, name = ?, role = ?, ticket_range_start = ?, ticket_range_end = ?, permissions_json = ?, updated_at = ? WHERE id = ?'
     ).run(
       active,
       name,
-      target.role === 'superadmin' ? 'superadmin' : role,
+      effectiveRole,
       ticketRangeStart,
       ticketRangeEnd,
+      permissionsJson,
       now,
       userId
     );

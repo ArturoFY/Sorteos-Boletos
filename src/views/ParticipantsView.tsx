@@ -37,10 +37,13 @@ interface ParticipantsViewProps {
   setConfig: React.Dispatch<React.SetStateAction<RaffleConfig>>;
   customization: Customization;
   onNextStep?: () => void;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }
 
 export default function ParticipantsView({ 
-  rawParticipants, setRawParticipants, columns, setColumns, config, setConfig, customization, onNextStep 
+  rawParticipants, setRawParticipants, columns, setColumns, config, setConfig, customization, onNextStep,
+  canEdit = true, canDelete = true
 }: ParticipantsViewProps) {
   const { success, warning, error: notifyError, confirm } = useNotification();
   const [error, setError] = useState<string | null>(null);
@@ -447,16 +450,18 @@ export default function ParticipantsView({
               <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           )}
-          <button
-            type="button"
-            onClick={handleAddClick}
-            className="clay-btn-neutral min-h-9 sm:min-h-10 flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <i className="fa-solid fa-user-plus text-[11px]" style={{ color: 'var(--color-primary)' }} aria-hidden="true" />
-            <span className="sm:hidden">Añadir</span>
-            <span className="hidden sm:inline">Añadir Manualmente</span>
-          </button>
-          {rawParticipants.length > 0 && (
+          {canEdit && (
+            <button
+              type="button"
+              onClick={handleAddClick}
+              className="clay-btn-neutral min-h-9 sm:min-h-10 flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <i className="fa-solid fa-user-plus text-[11px]" style={{ color: 'var(--color-primary)' }} aria-hidden="true" />
+              <span className="sm:hidden">Añadir</span>
+              <span className="hidden sm:inline">Añadir Manualmente</span>
+            </button>
+          )}
+          {canDelete && rawParticipants.length > 0 && (
             <button
               type="button"
               onClick={clearData}
@@ -816,12 +821,16 @@ export default function ParticipantsView({
                           </div>
                         ) : (
                           <div className="flex items-center justify-end gap-1.5">
-                            <button type="button" onClick={() => handleEditClick(p)} className="p-1.5 text-[#7C6E65] hover:text-[var(--text-main)] hover:bg-[#FAF6F3] rounded-full cursor-pointer" title="Editar">
-                              <Edit2 className="w-4 h-4" />
-                            </button>
-                            <button onClick={() => handleDelete(p._id!)} className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Eliminar">
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            {canEdit && (
+                              <button type="button" onClick={() => handleEditClick(p)} className="p-1.5 text-[#7C6E65] hover:text-[var(--text-main)] hover:bg-[#FAF6F3] rounded-full cursor-pointer" title="Editar">
+                                <Edit2 className="w-4 h-4" />
+                              </button>
+                            )}
+                            {canDelete && (
+                              <button onClick={() => handleDelete(p._id!)} className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Eliminar">
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
                         )}
                       </td>

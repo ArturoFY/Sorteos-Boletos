@@ -1,12 +1,13 @@
 import React from 'react';
 import type { Customization } from '../types';
-import type { UserRole } from '../utils/auth';
+import type { OperatorPermissions, UserRole } from '../utils/auth';
 
 interface MobileBottomNavProps {
   currentTab: string;
   setCurrentTab: (tab: string) => void;
   customization: Customization;
   userRole?: UserRole;
+  userPermissions?: OperatorPermissions;
   stats: {
     ticketsCount: number;
     participantsCount: number;
@@ -19,24 +20,40 @@ export default function MobileBottomNav({
   setCurrentTab,
   customization,
   userRole = 'admin',
+  userPermissions,
   stats,
 }: MobileBottomNavProps) {
-  if (userRole === 'operator') return null;
-
-  const items = [
+  const allItems = [
     { id: 'sessions', label: 'Sorteos', faIcon: 'fa-solid fa-folder-open' },
     { id: 'tickets', label: 'Boletos', faIcon: 'fa-solid fa-ticket', badge: stats.ticketsCount },
     { id: 'participants', label: 'Lista', faIcon: 'fa-solid fa-users', badge: stats.participantsCount },
     { id: 'prizes', label: 'Premios', faIcon: 'fa-solid fa-gift', badge: stats.prizesCount },
     { id: 'raffle', label: 'Sortear', faIcon: 'fa-solid fa-play' },
+    { id: 'history', label: 'Ganadores', faIcon: 'fa-solid fa-trophy' },
   ];
+
+  const items =
+    userRole === 'operator'
+      ? allItems
+          .filter((item) =>
+            userPermissions
+              ? Boolean(userPermissions.tabs[item.id as keyof OperatorPermissions['tabs']])
+              : item.id === 'tickets'
+          )
+          .slice(0, 5)
+      : allItems.slice(0, 5);
+
+  if (items.length <= 1) return null;
 
   return (
     <nav
       aria-label="Navegación rápida móvil"
       className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#FFFDFB] border-t border-[#F0E6DF] safe-bottom shadow-[0_-6px_20px_rgba(180,140,110,0.08)]"
     >
-      <div className="grid grid-cols-5 gap-1 px-2 pt-1.5">
+      <div
+        className="grid gap-1 px-2 pt-1.5"
+        style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+      >
         {items.map((item) => {
           const active = currentTab === item.id;
           return (

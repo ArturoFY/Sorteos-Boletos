@@ -1,7 +1,7 @@
 import React from 'react';
 import { X, Lock } from 'lucide-react';
 import { Customization } from '../types';
-import type { UserRole } from '../utils/auth';
+import type { OperatorPermissions, UserRole } from '../utils/auth';
 
 export interface TabItem {
   id: string;
@@ -19,6 +19,7 @@ interface SidebarProps {
   customization: Customization;
   userEmail?: string | null;
   userRole?: UserRole;
+  userPermissions?: OperatorPermissions;
   tenantName?: string;
   onLogout?: () => void;
   isCollapsed: boolean;
@@ -40,6 +41,7 @@ export default function Sidebar({
   customization,
   userEmail,
   userRole = 'admin',
+  userPermissions,
   tenantName = 'Vida C Plus',
   onLogout,
   isCollapsed,
@@ -104,7 +106,14 @@ export default function Sidebar({
     },
   ];
 
-  const tabs = userRole === 'operator' ? allTabs.filter((t) => t.id === 'tickets') : allTabs;
+  const tabs =
+    userRole === 'operator'
+      ? allTabs.filter((t) => {
+          if (t.id === 'admin-saas' || t.id === 'settings') return false;
+          if (!userPermissions) return t.id === 'tickets';
+          return Boolean(userPermissions.tabs[t.id as keyof OperatorPermissions['tabs']]);
+        })
+      : allTabs;
 
   const handleSelectTab = (tabId: string) => {
     if (tabId === 'settings' && onRequestSettingsTab) {

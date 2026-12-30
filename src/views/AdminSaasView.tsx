@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { Customization } from '../types';
-import type { AuthUser, UserRole } from '../utils/auth';
+import type { AuthUser, OperatorPermissions, UserRole } from '../utils/auth';
+import { DEFAULT_OPERATOR_PERMISSIONS } from '../utils/auth';
 import {
   AuditLogItem,
   BackupItem,
@@ -24,6 +25,142 @@ interface AdminSaasViewProps {
   currentUser: AuthUser;
   customization: Customization;
   onTenantSwitched: () => void;
+}
+
+const TAB_PERMISSION_ITEMS: Array<{
+  key: keyof OperatorPermissions['tabs'];
+  label: string;
+  icon: string;
+}> = [
+  { key: 'tickets', label: 'Boletos', icon: 'fa-solid fa-ticket' },
+  { key: 'participants', label: 'Participantes', icon: 'fa-solid fa-users' },
+  { key: 'history', label: 'Ganadores / Actas', icon: 'fa-solid fa-trophy' },
+  { key: 'prizes', label: 'Premios', icon: 'fa-solid fa-gift' },
+  { key: 'raffle', label: 'Sorteo en Vivo', icon: 'fa-solid fa-play' },
+  { key: 'sessions', label: 'Mis Sorteos', icon: 'fa-solid fa-folder-open' },
+];
+
+const ACTION_PERMISSION_ITEMS: Array<{
+  key: keyof OperatorPermissions['actions'];
+  label: string;
+  icon: string;
+}> = [
+  { key: 'share', label: 'Compartir WhatsApp', icon: 'fa-brands fa-whatsapp' },
+  { key: 'export', label: 'Exportar PDF / CSV', icon: 'fa-solid fa-file-pdf' },
+  { key: 'edit', label: 'Editar / Agregar', icon: 'fa-solid fa-pen' },
+  { key: 'delete', label: 'Eliminar / Limpiar', icon: 'fa-solid fa-trash' },
+  { key: 'runRaffle', label: 'Ejecutar Sorteo', icon: 'fa-solid fa-wand-magic-sparkles' },
+];
+
+function cloneDefaultPermissions(): OperatorPermissions {
+  return {
+    tabs: { ...DEFAULT_OPERATOR_PERMISSIONS.tabs },
+    actions: { ...DEFAULT_OPERATOR_PERMISSIONS.actions },
+  };
+}
+
+function summarizeOperatorPermissions(perms?: OperatorPermissions): string[] {
+  if (!perms) return ['Solo Boletos'];
+  const labels: string[] = [];
+  if (perms.tabs.tickets) labels.push('Boletos');
+  if (perms.tabs.participants) labels.push('Participantes');
+  if (perms.tabs.history) labels.push('Ganadores');
+  if (perms.tabs.prizes) labels.push('Premios');
+  if (perms.tabs.raffle) labels.push('Sorteo');
+  if (perms.tabs.sessions) labels.push('Sesiones');
+  return labels.length > 0 ? labels : ['Sin pestañas'];
+}
+
+function PermissionsEditor({
+  value,
+  onChange,
+  accentColor,
+}: {
+  value: OperatorPermissions;
+  onChange: (next: OperatorPermissions) => void;
+  accentColor: string;
+}) {
+  const toggleTab = (key: keyof OperatorPermissions['tabs']) => {
+    onChange({
+      ...value,
+      tabs: { ...value.tabs, [key]: !value.tabs[key] },
+    });
+  };
+
+  const toggleAction = (key: keyof OperatorPermissions['actions']) => {
+    onChange({
+      ...value,
+      actions: { ...value.actions, [key]: !value.actions[key] },
+    });
+  };
+
+  return (
+    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+      <div>
+        <p className="text-[11px] font-extrabold text-slate-800 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+          <i className="fa-solid fa-table-columns" style={{ color: accentColor }} aria-hidden="true" />
+          <span>Pestañas visibles</span>
+        </p>
+        <div className="grid grid-cols-2 gap-1.5">
+          {TAB_PERMISSION_ITEMS.map((item) => {
+            const checked = Boolean(value.tabs[item.key]);
+            return (
+              <label
+                key={item.key}
+                className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer select-none transition-colors ${
+                  checked
+                    ? 'bg-white border-slate-300 text-slate-900 shadow-2xs'
+                    : 'bg-slate-100/60 border-transparent text-slate-500 hover:bg-white'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() => toggleTab(item.key)}
+                  className="rounded accent-slate-900 w-3.5 h-3.5 shrink-0"
+                  style={{ accentColor }}
+                />
+                <i className={`${item.icon} text-[11px] opacity-75 shrink-0`} aria-hidden="true" />
+                <span className="truncate">{item.label}</span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="pt-2 border-t border-slate-200/80">
+        <p className="text-[11px] font-extrabold text-slate-800 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+          <i className="fa-solid fa-sliders" style={{ color: accentColor }} aria-hidden="true" />
+          <span>Acciones permitidas</span>
+        </p>
+        <div className="grid grid-cols-2 gap-1.5">
+          {ACTION_PERMISSION_ITEMS.map((item) => {
+            const checked = Boolean(value.actions[item.key]);
+            return (
+              <label
+                key={item.key}
+                className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer select-none transition-colors ${
+                  checked
+                    ? 'bg-white border-slate-300 text-slate-900 shadow-2xs'
+                    : 'bg-slate-100/60 border-transparent text-slate-500 hover:bg-white'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() => toggleAction(item.key)}
+                  className="rounded w-3.5 h-3.5 shrink-0"
+                  style={{ accentColor }}
+                />
+                <i className={`${item.icon} text-[11px] opacity-75 shrink-0`} aria-hidden="true" />
+                <span className="truncate">{item.label}</span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function formatBytes(bytes: number): string {
@@ -61,6 +198,7 @@ export default function AdminSaasView({
   const [newUserRole, setNewUserRole] = useState<UserRole>('operator');
   const [newRangeStart, setNewRangeStart] = useState('');
   const [newRangeEnd, setNewRangeEnd] = useState('');
+  const [newPermissions, setNewPermissions] = useState<OperatorPermissions>(cloneDefaultPermissions);
 
   // Edit user modal state
   const [editingUser, setEditingUser] = useState<ManagedUser | null>(null);
@@ -69,6 +207,7 @@ export default function AdminSaasView({
   const [editPassword, setEditPassword] = useState('');
   const [editRangeStart, setEditRangeStart] = useState('');
   const [editRangeEnd, setEditRangeEnd] = useState('');
+  const [editPermissions, setEditPermissions] = useState<OperatorPermissions>(cloneDefaultPermissions);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
 
   // New tenant form
@@ -109,12 +248,14 @@ export default function AdminSaasView({
         role: newUserRole,
         ticketRangeStart: newRangeStart.trim() ? Number(newRangeStart) : null,
         ticketRangeEnd: newRangeEnd.trim() ? Number(newRangeEnd) : null,
+        permissions: newUserRole === 'operator' ? newPermissions : undefined,
       });
       setNewUserName('');
       setNewUserEmail('');
       setNewUserPassword('');
       setNewRangeStart('');
       setNewRangeEnd('');
+      setNewPermissions(cloneDefaultPermissions());
       success('Miembro del equipo creado correctamente.');
       loadSectionData('team');
     } catch (err: any) {
@@ -129,6 +270,14 @@ export default function AdminSaasView({
     setEditPassword('');
     setEditRangeStart(u.ticket_range_start !== null ? String(u.ticket_range_start) : '');
     setEditRangeEnd(u.ticket_range_end !== null ? String(u.ticket_range_end) : '');
+    setEditPermissions(
+      u.permissions
+        ? {
+            tabs: { ...DEFAULT_OPERATOR_PERMISSIONS.tabs, ...u.permissions.tabs },
+            actions: { ...DEFAULT_OPERATOR_PERMISSIONS.actions, ...u.permissions.actions },
+          }
+        : cloneDefaultPermissions()
+    );
   };
 
   const handleSaveEditUser = async (e: React.FormEvent) => {
@@ -142,6 +291,7 @@ export default function AdminSaasView({
         newPassword: editPassword.trim() ? editPassword.trim() : undefined,
         ticketRangeStart: editRangeStart.trim() ? Number(editRangeStart) : null,
         ticketRangeEnd: editRangeEnd.trim() ? Number(editRangeEnd) : null,
+        permissions: editRole === 'operator' ? editPermissions : undefined,
       });
       setEditingUser(null);
       success('Usuario actualizado correctamente.');
@@ -406,6 +556,14 @@ export default function AdminSaasView({
               </p>
             </div>
 
+            {newUserRole === 'operator' && (
+              <PermissionsEditor
+                value={newPermissions}
+                onChange={setNewPermissions}
+                accentColor={customization.primaryColor}
+              />
+            )}
+
             <button
               type="submit"
               className="w-full min-h-11 py-2.5 rounded-xl text-white text-xs font-bold shadow-xs hover:opacity-95 cursor-pointer"
@@ -437,6 +595,18 @@ export default function AdminSaasView({
                       {u.active ? 'Activo' : 'Inactivo'}
                     </span>
                   </div>
+                  {u.role === 'operator' && (
+                    <div className="flex flex-wrap gap-1">
+                      {summarizeOperatorPermissions(u.permissions).map((label) => (
+                        <span
+                          key={label}
+                          className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100"
+                        >
+                          {label}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/70">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">
@@ -488,7 +658,7 @@ export default function AdminSaasView({
                   <tr className="border-b border-slate-200 text-xs text-slate-500 uppercase">
                     <th scope="col" className="py-2.5 pr-3">Nombre</th>
                     <th scope="col" className="py-2.5 pr-3">Correo</th>
-                    <th scope="col" className="py-2.5 pr-3">Rol</th>
+                    <th scope="col" className="py-2.5 pr-3">Rol y Permisos</th>
                     <th scope="col" className="py-2.5 pr-3">Rango Boletos</th>
                     <th scope="col" className="py-2.5 pr-3">Estado</th>
                     <th scope="col" className="py-2.5 text-right">Acciones</th>
@@ -500,13 +670,27 @@ export default function AdminSaasView({
                       <td className="py-3 pr-3 font-semibold text-slate-900">{u.name}</td>
                       <td className="py-3 pr-3 text-slate-600 text-xs">{u.email}</td>
                       <td className="py-3 pr-3">
-                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                          {u.role === 'operator'
-                            ? 'Vendedor'
-                            : u.role === 'superadmin'
-                            ? 'SuperAdmin'
-                            : 'Admin'}
-                        </span>
+                        <div className="flex flex-col gap-1 items-start">
+                          <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                            {u.role === 'operator'
+                              ? 'Vendedor'
+                              : u.role === 'superadmin'
+                              ? 'SuperAdmin'
+                              : 'Admin'}
+                          </span>
+                          {u.role === 'operator' && (
+                            <div className="flex flex-wrap gap-1 max-w-[220px]">
+                              {summarizeOperatorPermissions(u.permissions).map((label) => (
+                                <span
+                                  key={label}
+                                  className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700"
+                                >
+                                  {label}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 pr-3">
                         <span className="text-xs font-mono tabular-nums font-bold px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900">
@@ -820,7 +1004,7 @@ export default function AdminSaasView({
           <form
             onSubmit={handleSaveEditUser}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-2xl p-6 space-y-4"
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-white rounded-3xl border border-slate-200 shadow-2xl p-6 space-y-4"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
@@ -862,7 +1046,7 @@ export default function AdminSaasView({
                   onChange={(e) => setEditRole(e.target.value as UserRole)}
                   className="w-full min-h-10 px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"
                 >
-                  <option value="operator">Vendedor / Operador (Solo sus boletos)</option>
+                  <option value="operator">Vendedor / Operador (Permisos personalizados)</option>
                   <option value="admin">Administrador (Control total)</option>
                 </select>
               </div>
@@ -918,6 +1102,14 @@ export default function AdminSaasView({
                 </div>
               </div>
             </div>
+
+            {editingUser.role !== 'superadmin' && editRole === 'operator' && (
+              <PermissionsEditor
+                value={editPermissions}
+                onChange={setEditPermissions}
+                accentColor={customization.primaryColor}
+              />
+            )}
 
             <div className="flex items-center gap-2 pt-2">
               <button
