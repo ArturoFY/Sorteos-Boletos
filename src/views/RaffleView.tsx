@@ -240,6 +240,7 @@ export default function RaffleView({
             name: selectedPrizeStock.name,
             remaining: selectedPrizeStock.remaining,
             total: selectedPrizeStock.total,
+            imageUrl: selectedPrizeStock.imageUrl ?? null,
           }
         : null,
       totalRemainingPrizes,
@@ -250,6 +251,10 @@ export default function RaffleView({
         ? {
             participantName: getParticipantName(latestWinnerRecord.participant),
             prizeName: latestWinnerRecord.prize.name,
+            prizeImageUrl:
+              latestWinnerRecord.prize.imageUrl ??
+              prizes.find((p) => p.id === latestWinnerRecord.prize.id)?.imageUrl ??
+              null,
             date: latestWinnerRecord.date,
             seedUsed: latestWinnerRecord.seedUsed,
             attempt: latestWinnerRecord.attempt,
@@ -262,6 +267,8 @@ export default function RaffleView({
         .map((w) => ({
           participantName: getParticipantName(w.participant),
           prizeName: w.prize.name,
+          prizeImageUrl:
+            w.prize.imageUrl ?? prizes.find((p) => p.id === w.prize.id)?.imageUrl ?? null,
           date: w.date,
           seedUsed: w.seedUsed,
         })),
@@ -602,20 +609,29 @@ export default function RaffleView({
                   </span>
                 )}
               </div>
-              <div className="relative">
-                <Gift className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                <select 
-                  value={selectedPrizeId}
-                  onChange={(e) => setSelectedPrizeId(e.target.value)}
-                  className="w-full pl-12 pr-4 p-3.5 rounded-xl border border-gray-200 focus:ring-2 focus:ring-opacity-50 outline-none appearance-none bg-white text-base font-semibold text-gray-800 cursor-pointer"
-                  style={{ '--tw-ring-color': customization.primaryColor } as React.CSSProperties}
-                >
-                  {prizeStockList.map(p => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} {p.remaining > 0 ? `(${p.remaining}/${p.total} disp.)` : '— AGOTADO'}
-                    </option>
-                  ))}
-                </select>
+              <div className="flex items-center gap-3">
+                {selectedPrizeStock?.imageUrl && (
+                  <img
+                    src={selectedPrizeStock.imageUrl}
+                    alt={selectedPrizeStock.name}
+                    className="w-12 h-12 rounded-xl object-cover border border-slate-200 bg-white shrink-0 shadow-2xs"
+                  />
+                )}
+                <div className="relative flex-1 min-w-0">
+                  <Gift className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                  <select 
+                    value={selectedPrizeId}
+                    onChange={(e) => setSelectedPrizeId(e.target.value)}
+                    className="w-full pl-12 pr-4 p-3.5 rounded-xl border border-gray-200 focus:ring-2 focus:ring-opacity-50 outline-none appearance-none bg-white text-sm sm:text-base font-semibold text-gray-800 cursor-pointer truncate"
+                    style={{ '--tw-ring-color': customization.primaryColor } as React.CSSProperties}
+                  >
+                    {prizeStockList.map(p => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} {p.remaining > 0 ? `(${p.remaining}/${p.total} disp.)` : '— AGOTADO'}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
               {totalRemainingPrizes === 0 && (
                 <p className="mt-2.5 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
@@ -628,7 +644,7 @@ export default function RaffleView({
             <button 
               onClick={startRaffle}
               disabled={!selectedPrizeId || (selectedPrizeStock !== null && selectedPrizeStock.remaining <= 0)}
-              className="group relative w-full py-4.5 rounded-2xl font-black text-white text-xl shadow-lg transition-all hover:scale-[1.01] hover:shadow-xl overflow-hidden flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="group relative w-full py-4 sm:py-4.5 rounded-2xl font-black text-white text-lg sm:text-xl shadow-lg transition-all hover:scale-[1.01] hover:shadow-xl overflow-hidden flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               style={{ 
                 background: `linear-gradient(135deg, ${customization.primaryColor}, ${customization.secondaryColor})` 
               }}
@@ -644,15 +660,15 @@ export default function RaffleView({
 
           {/* Quick Recent Winners Side Panel */}
           {winners.length > 0 && (
-            <div className="xl:col-span-4 bg-white rounded-3xl p-6 border border-slate-100 shadow-sm text-left self-stretch flex flex-col">
-              <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            <div className="xl:col-span-4 bg-white rounded-3xl p-5 sm:p-6 border border-slate-100 shadow-sm text-left self-stretch flex flex-col min-w-0">
+              <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-100 gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-500 truncate">
                   Ganadores Recientes ({winners.length})
                 </span>
                 {onGoToHistory && (
                   <button 
                     onClick={onGoToHistory}
-                    className="text-xs font-semibold hover:underline cursor-pointer"
+                    className="text-xs font-semibold hover:underline cursor-pointer shrink-0"
                     style={{ color: customization.primaryColor }}
                   >
                     Ver todos
@@ -664,12 +680,12 @@ export default function RaffleView({
                 {winners.slice(-6).reverse().map((w, idx) => {
                   const nameVal = getParticipantName(w.participant);
                   return (
-                    <div key={`${w.seedUsed}-${idx}`} className="py-3 flex items-center justify-between gap-3 text-xs">
-                      <div className="min-w-0">
-                        <p className="font-bold text-slate-800 truncate text-sm">{String(nameVal)}</p>
-                        <p className="text-slate-400 truncate font-medium">{w.prize.name}</p>
+                    <div key={`${w.seedUsed}-${idx}`} className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-bold text-slate-800 break-words text-sm leading-snug">{String(nameVal)}</p>
+                        <p className="text-slate-400 break-words font-medium">{w.prize.name}</p>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-1 shrink-0">
                         <button
                           onClick={() => handleRemoveExistingWinner(w, false)}
                           className="px-2 py-1 rounded-md text-slate-600 hover:text-amber-700 hover:bg-amber-50 text-[11px] font-medium transition-colors flex items-center gap-1 cursor-pointer"
@@ -703,7 +719,7 @@ export default function RaffleView({
           initial={{ opacity: 0, scale: 0.3 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 1.6 }}
-          className="text-[140px] font-black tabular-nums my-16 select-none"
+          className="text-[clamp(6rem,24vw,10rem)] font-black tabular-nums my-12 sm:my-16 select-none"
           style={{ color: customization.primaryColor }}
         >
           {countdown}
@@ -713,20 +729,31 @@ export default function RaffleView({
       {/* RAFFLING, AL-AGUA, MANUAL-DECISION, WINNER PHASES */}
       {(phase === 'raffling' || phase === 'al-agua' || phase === 'winner' || phase === 'manual-decision') && activeParticipant && (
         <div className="w-full text-center py-4">
-          <div className="mb-6 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white shadow-sm border border-gray-100 font-semibold text-xs text-gray-700">
-            <Gift className="w-4 h-4" style={{ color: customization.primaryColor }} />
-            Premio: <span className="text-gray-900 font-black">{prizes.find(p => p.id === selectedPrizeId)?.name}</span>
+          <div className="mb-5 inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-white shadow-sm border border-gray-100 font-semibold text-xs sm:text-sm text-gray-700 max-w-full">
+            {selectedPrizeStock?.imageUrl ? (
+              <img
+                src={selectedPrizeStock.imageUrl}
+                alt={selectedPrizeStock.name}
+                className="w-7 h-7 rounded-lg object-cover border border-slate-200 shrink-0"
+              />
+            ) : (
+              <Gift className="w-4 h-4 shrink-0" style={{ color: customization.primaryColor }} />
+            )}
+            <span className="shrink-0">Premio:</span>
+            <span className="text-gray-900 font-black break-words min-w-0">
+              {prizes.find(p => p.id === selectedPrizeId)?.name}
+            </span>
           </div>
 
           {phase === 'raffling' && (
-            <Loader2 className="w-16 h-16 mx-auto mb-6 animate-spin opacity-60" style={{ color: customization.primaryColor }} />
+            <Loader2 className="w-14 h-14 sm:w-16 sm:h-16 mx-auto mb-5 animate-spin opacity-60" style={{ color: customization.primaryColor }} />
           )}
 
           {phase === 'al-agua' && (
             <motion.div 
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
-              className="w-20 h-20 mx-auto mb-6 rounded-full bg-red-100 text-red-600 flex items-center justify-center shadow-lg"
+              className="w-20 h-20 mx-auto mb-5 rounded-full bg-red-100 text-red-600 flex items-center justify-center shadow-lg"
             >
               <Frown className="w-10 h-10" />
             </motion.div>
@@ -736,7 +763,7 @@ export default function RaffleView({
             <motion.div 
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
-              className="w-20 h-20 mx-auto mb-6 rounded-full flex items-center justify-center shadow-lg text-white"
+              className="w-20 h-20 mx-auto mb-5 rounded-full flex items-center justify-center shadow-lg text-white"
               style={{ backgroundColor: customization.primaryColor }}
             >
               <Users className="w-10 h-10" />
@@ -747,15 +774,28 @@ export default function RaffleView({
             <motion.div 
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
-              className="w-24 h-24 mx-auto mb-6 rounded-3xl flex items-center justify-center shadow-2xl text-white"
-              style={{ backgroundColor: customization.primaryColor }}
+              className="mx-auto mb-5 flex items-center justify-center gap-3.5"
             >
-              <Trophy className="w-12 h-12" />
+              <div
+                className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl flex items-center justify-center shadow-2xl text-white shrink-0"
+                style={{ backgroundColor: customization.primaryColor }}
+              >
+                <Trophy className="w-10 h-10 sm:w-12 sm:h-12" />
+              </div>
+              {selectedPrizeStock?.imageUrl && (
+                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-white p-1.5 border border-slate-200 shadow-lg flex items-center justify-center overflow-hidden shrink-0">
+                  <img
+                    src={selectedPrizeStock.imageUrl}
+                    alt={selectedPrizeStock.name}
+                    className="max-w-full max-h-full object-contain rounded-2xl"
+                  />
+                </div>
+              )}
             </motion.div>
           )}
           
           {/* Participant Card - Full Width */}
-          <div className="w-full space-y-4 bg-white p-8 lg:p-14 rounded-3xl shadow-xl border border-gray-100 relative overflow-hidden">
+          <div className="w-full space-y-4 bg-white p-6 sm:p-10 lg:p-14 rounded-3xl shadow-xl border border-gray-100 relative overflow-hidden">
             <div className="absolute top-0 left-0 w-full h-2.5" style={{ backgroundColor: customization.primaryColor }} />
             
             {displayColumns.map((col, idx) => {
@@ -770,10 +810,10 @@ export default function RaffleView({
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.1 }}
-                  className={`flex flex-col items-center ${phase === 'al-agua' ? 'opacity-40 grayscale' : ''}`}
+                  className={`flex flex-col items-center w-full ${phase === 'al-agua' ? 'opacity-40 grayscale' : ''}`}
                 >
                   <div className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">{idx === 0 ? 'Participante / Nombre' : col}</div>
-                  <div className={`font-black truncate max-w-full ${idx === 0 ? 'text-4xl sm:text-5xl lg:text-6xl text-slate-900' : 'text-2xl sm:text-3xl text-slate-600'}`}>
+                  <div className={`font-black break-words max-w-full leading-tight ${idx === 0 ? 'text-[clamp(1.75rem,5vw,3.75rem)] text-slate-900' : 'text-[clamp(1.125rem,3vw,1.875rem)] text-slate-600'}`}>
                     {idx === 0 
                       ? (renderedText || getParticipantName(activeParticipant))
                       : (renderedText || String(value || '-'))}
@@ -783,9 +823,9 @@ export default function RaffleView({
             })}
 
             {displayColumns.length === 0 && (
-              <div className="flex flex-col items-center">
+              <div className="flex flex-col items-center w-full">
                 <div className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Participante</div>
-                <div className="text-4xl sm:text-5xl lg:text-6xl font-black text-slate-900">
+                <div className="text-[clamp(1.75rem,5vw,3.75rem)] font-black text-slate-900 break-words max-w-full leading-tight">
                   {getParticipantName(activeParticipant)}
                 </div>
               </div>

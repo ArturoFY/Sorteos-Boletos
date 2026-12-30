@@ -898,7 +898,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
           ref={mainContentRef}
           id="main-content"
           tabIndex={-1}
-          className="flex-1 w-full overflow-y-auto px-3 py-4 sm:px-5 sm:py-5 lg:px-7 lg:py-6 pb-24 lg:pb-6 outline-none"
+          className="flex-1 w-full min-w-0 overflow-y-auto overflow-x-hidden px-3 py-4 sm:px-5 sm:py-5 lg:px-7 lg:py-6 pb-24 lg:pb-6 outline-none"
         >
           <Suspense fallback={<ViewFallback />}>
             {effectiveTab === 'sessions' && (
@@ -994,6 +994,9 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
                 rawParticipants={rawParticipants}
                 columns={columns}
                 setRawParticipants={setRawParticipants}
+                tenantName={tenantName}
+                sessionName={activeSession?.name}
+                prizes={prizes}
               />
             )}
 

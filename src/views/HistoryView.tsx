@@ -1,13 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { RaffleConfig, Customization, WinnerRecord, Participant } from '../types';
+import { RaffleConfig, Customization, WinnerRecord, Participant, Prize } from '../types';
 import { 
-  Download, 
-  FileText, 
-  Trash2, 
-  History, 
-  Gift, 
-  Award, 
-  UserMinus, 
   AlertTriangle, 
   X, 
   RefreshCw,
@@ -15,13 +8,17 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
-  ChevronsRight
+  ChevronsRight,
+  UserMinus,
+  Loader2,
 } from 'lucide-react';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import Papa from 'papaparse';
 import { useNotification } from '../context/NotificationContext';
 import { getParticipantName, NAME_ALIASES, normalizeHeader } from '../utils/participantHelpers';
+import {
+  generateCorporateCertificatePdf,
+  generateCorporateMinutesPdf,
+} from '../utils/pdfExport';
 
 interface HistoryViewProps {
   winners: WinnerRecord[];
@@ -31,6 +28,9 @@ interface HistoryViewProps {
   rawParticipants: Participant[];
   columns: string[];
   setRawParticipants?: React.Dispatch<React.SetStateAction<Participant[]>>;
+  tenantName?: string;
+  sessionName?: string;
+  prizes?: Prize[];
 }
 
 export default function HistoryView({ 
@@ -40,11 +40,15 @@ export default function HistoryView({
   customization, 
   rawParticipants, 
   columns,
-  setRawParticipants 
+  setRawParticipants,
+  tenantName,
+  sessionName,
+  prizes = [],
 }: HistoryViewProps) {
-  const { success, confirm } = useNotification();
+  const { success, error, confirm } = useNotification();
   // Removal modal state
   const [selectedWinnerIndex, setSelectedWinnerIndex] = useState<number | null>(null);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
 
   // Search and Pagination state
   const [searchQuery, setSearchQuery] = useState('');
@@ -101,13 +105,12 @@ export default function HistoryView({
       const rawP = getUnencryptedParticipant(winner);
       const name = getParticipantName(rawP).toLowerCase();
       const prizeName = (winner.prize?.name || '').toLowerCase();
-      const seed = (winner.seedUsed || '').toLowerCase();
       const matchesSecondary = tableColumns.some(col => {
         if (col === 'Participante') return false;
         const val = String(rawP[col] ?? winner.participant[col] ?? '').toLowerCase();
         return val.includes(q);
       });
-      return name.includes(q) || prizeName.includes(q) || seed.includes(q) || matchesSecondary;
+      return name.includes(q) || prizeName.includes(q) || matchesSecondary;
     });
   }, [winners, searchQuery, rawParticipants, tableColumns]);
 
@@ -132,44 +135,24 @@ export default function HistoryView({
     setSelectedWinnerIndex(null);
   };
 
-  const exportPDF = () => {
-    const doc = new jsPDF();
-    
-    doc.setFontSize(20);
-    doc.setTextColor(customization.primaryColor);
-    doc.text('Acta Oficial de Sorteos', 14, 22);
-    
-    doc.setFontSize(12);
-    doc.setTextColor(0, 0, 0);
-    doc.text(`Fecha de exportación: ${new Date().toLocaleString()}`, 14, 32);
-    doc.text(`Total de ganadores: ${winners.length}`, 14, 40);
-    
-    const tableData = winners.map((w, index) => {
-      const rawP = getUnencryptedParticipant(w);
-      const rowData = tableColumns.map(col => {
-        if (col === 'Participante') {
-          return getParticipantName(rawP);
-        }
-        const val = rawP[col] !== undefined ? rawP[col] : (w.participant[col] || '');
-        return String(val || '-');
+  const exportPDF = async () => {
+    if (isExportingPdf) return;
+    setIsExportingPdf(true);
+    try {
+      await generateCorporateMinutesPdf({
+        winners,
+        customization,
+        tenantName,
+        sessionName,
+        tableColumns,
+        getUnencryptedParticipant,
       });
-      return [index + 1, new Date(w.date).toLocaleTimeString(), w.prize.name, ...rowData, w.seedUsed];
-    });
-
-    autoTable(doc, {
-      startY: 50,
-      head: [['#', 'Hora', 'Premio', ...tableColumns, 'Semilla']],
-      body: tableData,
-      theme: 'grid',
-      headStyles: { fillColor: customization.primaryColor },
-    });
-    
-    const finalY = (doc as any).lastAutoTable?.finalY || 50;
-    doc.setFontSize(10);
-    doc.setTextColor(100, 100, 100);
-    doc.text('Este documento certifica la validez y transparencia de los sorteos realizados.', 14, finalY + 20);
-    
-    doc.save(`acta-sorteos-${new Date().getTime()}.pdf`);
+      success('Acta oficial corporativa generada en PDF.');
+    } catch {
+      error('No se pudo generar el Acta en PDF.');
+    } finally {
+      setIsExportingPdf(false);
+    }
   };
 
   const exportCSV = () => {
@@ -180,8 +163,6 @@ export default function HistoryView({
         Fecha: new Date(w.date).toLocaleString(),
         Premio: w.prize.name,
         Participante: getParticipantName(rawP),
-        Semilla: w.seedUsed,
-        Intento_Ganador: w.attempt
       };
       
       tableColumns.filter(c => c !== 'Participante').forEach(col => {
@@ -204,55 +185,21 @@ export default function HistoryView({
     document.body.removeChild(link);
   };
 
-  const exportCertificate = (winner: WinnerRecord) => {
-    const doc = new jsPDF({
-      orientation: 'landscape',
-      unit: 'mm',
-      format: 'a4'
-    });
-    
-    doc.setDrawColor(customization.primaryColor);
-    doc.setLineWidth(2);
-    doc.rect(10, 10, 277, 190);
-    
-    doc.setDrawColor(customization.secondaryColor);
-    doc.setLineWidth(0.5);
-    doc.rect(15, 15, 267, 180);
-
-    doc.setFontSize(40);
-    doc.setTextColor(customization.primaryColor);
-    doc.text('Certificado de Ganador', 148.5, 50, { align: 'center' });
-    
-    doc.setFontSize(16);
-    doc.setTextColor(100, 100, 100);
-    doc.text('Este documento certifica que', 148.5, 70, { align: 'center' });
-    
-    const rawP = getUnencryptedParticipant(winner);
-    const winnerName = getParticipantName(rawP);
-    
-    doc.setFontSize(30);
-    doc.setTextColor(0, 0, 0);
-    doc.text(String(winnerName), 148.5, 90, { align: 'center' });
-    
-    doc.setFontSize(16);
-    doc.setTextColor(100, 100, 100);
-    doc.text('Ha ganado el premio:', 148.5, 110, { align: 'center' });
-    
-    doc.setFontSize(24);
-    doc.setTextColor(customization.secondaryColor);
-    doc.text(winner.prize.name, 148.5, 125, { align: 'center' });
-    
-    doc.setFontSize(12);
-    doc.setTextColor(150, 150, 150);
-    doc.text(`Fecha: ${new Date(winner.date).toLocaleString()}`, 148.5, 150, { align: 'center' });
-    doc.text(`Semilla de validación: ${winner.seedUsed}`, 148.5, 160, { align: 'center' });
-    doc.text(`Intento ganador: ${winner.attempt}`, 148.5, 170, { align: 'center' });
-    
-    doc.setFontSize(10);
-    doc.setTextColor(200, 200, 200);
-    doc.text('Generado por APP SORTEOS', 148.5, 185, { align: 'center' });
-    
-    doc.save(`certificado-${String(winnerName).replace(/\s+/g, '-')}-${new Date().getTime()}.pdf`);
+  const exportCertificate = async (winner: WinnerRecord) => {
+    try {
+      const matchedPrize = prizes.find((p) => p.id === winner.prize?.id);
+      await generateCorporateCertificatePdf({
+        winner,
+        customization,
+        tenantName,
+        sessionName,
+        prizeImageUrl: winner.prize?.imageUrl || matchedPrize?.imageUrl || null,
+        getUnencryptedParticipant,
+      });
+      success('Certificado corporativo descargado en PDF.');
+    } catch {
+      error('No se pudo generar el certificado PDF.');
+    }
   };
 
   const selectedWinner = selectedWinnerIndex !== null ? winners[selectedWinnerIndex] : null;
@@ -270,11 +217,11 @@ export default function HistoryView({
 
   return (
     <div className="w-full">
-      <div className="flex flex-col md:flex-row md:items-center justify-between mb-5 gap-3">
+      <div className="flex flex-col md:flex-row md:items-center justify-between mb-5 gap-3 min-w-0">
         <div className="min-w-0">
-          <h2 className="text-xl sm:text-3xl font-extrabold text-[var(--text-main)]">Historial y Actas</h2>
-          <p className="text-xs sm:text-sm text-[#7C6E65] mt-0.5">
-            Actas oficiales, certificados individuales y control de ganadores en vivo.
+          <h2 className="text-xl sm:text-3xl font-extrabold text-[var(--text-main)] truncate">Historial y Actas</h2>
+          <p className="text-xs sm:text-sm text-[#7C6E65] mt-0.5 break-words">
+            Actas oficiales corporativas, certificados con logo y control de ganadores.
           </p>
         </div>
 
@@ -283,10 +230,15 @@ export default function HistoryView({
             <button
               type="button"
               onClick={exportPDF}
-              className="clay-btn-neutral min-h-9 sm:min-h-10 px-3 sm:px-3.5 py-1.5 sm:py-2 flex items-center gap-1.5 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
+              disabled={isExportingPdf}
+              className="clay-btn-neutral min-h-9 sm:min-h-10 px-3 sm:px-3.5 py-1.5 sm:py-2 flex items-center gap-1.5 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
             >
-              <i className="fa-solid fa-file-pdf text-rose-500" aria-hidden="true" />
-              <span>Acta PDF</span>
+              {isExportingPdf ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-500" />
+              ) : (
+                <i className="fa-solid fa-file-pdf text-rose-500" aria-hidden="true" />
+              )}
+              <span>{isExportingPdf ? 'Generando...' : 'Acta PDF'}</span>
             </button>
             <button
               type="button"
@@ -322,13 +274,13 @@ export default function HistoryView({
         )}
       </div>
 
-      {/* Horizontal 3-column KPI Summary Bar (Soft Clay + Circular Pastel Icons) */}
+      {/* Horizontal 3-column KPI Summary Bar */}
       <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-5">
-        <div className="clay-card-sm p-2.5 sm:p-4 flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left">
+        <div className="clay-card-sm p-2.5 sm:p-4 flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left min-w-0">
           <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center bg-amber-50 text-amber-600 shrink-0">
             <i className="fa-solid fa-trophy text-sm sm:text-base" aria-hidden="true" />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 w-full">
             <div className="text-[10px] sm:text-xs font-bold text-[#7C6E65] uppercase leading-tight truncate">
               Ganadores
             </div>
@@ -338,11 +290,11 @@ export default function HistoryView({
           </div>
         </div>
 
-        <div className="clay-card-sm p-2.5 sm:p-4 flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left">
+        <div className="clay-card-sm p-2.5 sm:p-4 flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left min-w-0">
           <div className="clay-icon-circle w-9 h-9 sm:w-11 sm:h-11 shrink-0">
             <i className="fa-solid fa-gift text-sm sm:text-base" aria-hidden="true" />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 w-full">
             <div className="text-[10px] sm:text-xs font-bold text-[#7C6E65] uppercase leading-tight truncate">
               Premios
             </div>
@@ -352,11 +304,11 @@ export default function HistoryView({
           </div>
         </div>
 
-        <div className="clay-card-sm p-2.5 sm:p-4 flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left">
+        <div className="clay-card-sm p-2.5 sm:p-4 flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left min-w-0">
           <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center bg-emerald-50 text-emerald-600 shrink-0">
             <i className="fa-solid fa-clock text-sm sm:text-base" aria-hidden="true" />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 w-full">
             <div className="text-[10px] sm:text-xs font-bold text-[#7C6E65] uppercase leading-tight truncate">
               Último
             </div>
@@ -376,7 +328,7 @@ export default function HistoryView({
             Listo para el sorteo en vivo
           </h3>
           <p className="text-xs sm:text-sm text-[#7C6E65] max-w-md">
-            Cuando realices el sorteo en la pestaña "Sorteo en Vivo", cada ganador aparecerá aquí con su semilla criptográfica, certificado PDF y acta oficial.
+            Cuando realices el sorteo en la pestaña "Sorteo en Vivo", cada ganador aparecerá aquí con su certificado corporativo en PDF y el acta oficial.
           </p>
         </div>
       ) : (
@@ -392,7 +344,7 @@ export default function HistoryView({
                   setSearchQuery(e.target.value);
                   setCurrentPage(1);
                 }}
-                placeholder="Buscar ganador por nombre, premio o semilla..."
+                placeholder="Buscar ganador por nombre o premio..."
                 className="clay-input w-full pl-10 pr-8 py-2 text-xs sm:text-sm bg-white"
               />
               {searchQuery && (
@@ -445,20 +397,25 @@ export default function HistoryView({
                 const rawP = getUnencryptedParticipant(w);
                 const winnerName = getParticipantName(rawP);
                 const extraCols = tableColumns.filter((c) => c !== 'Participante').slice(0, 3);
+                const matchedPrizeImg = w.prize.imageUrl || prizes.find((p) => p.id === w.prize.id)?.imageUrl;
                 return (
                   <article key={`m-${w.seedUsed}-${originalIndex}`} className="p-3.5 space-y-2">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-[11px] font-mono font-bold text-slate-400">
                             #{originalIndex + 1}
                           </span>
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-bold text-[11px]">
-                            <i className="fa-solid fa-gift text-[10px]" aria-hidden="true" />
-                            {w.prize.name}
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-bold text-[11px] max-w-full">
+                            {matchedPrizeImg ? (
+                              <img src={matchedPrizeImg} alt="" className="w-4 h-4 rounded object-cover shrink-0" />
+                            ) : (
+                              <i className="fa-solid fa-gift text-[10px] shrink-0" aria-hidden="true" />
+                            )}
+                            <span className="break-words">{w.prize.name}</span>
                           </span>
                         </div>
-                        <p className="font-extrabold text-sm text-slate-900 mt-1 truncate">
+                        <p className="font-extrabold text-sm text-slate-900 mt-1 break-words leading-snug">
                           {winnerName}
                         </p>
                       </div>
@@ -471,7 +428,7 @@ export default function HistoryView({
                           title="Descargar Certificado PDF"
                         >
                           <i className="fa-solid fa-award" aria-hidden="true" />
-                          <span>PDF</span>
+                          <span>Certificado</span>
                         </button>
                         <button
                           type="button"
@@ -493,7 +450,7 @@ export default function HistoryView({
                           const display = getDisplayData(val, isSensitive, maskedVal);
                           if (display === '-') return null;
                           return (
-                            <span key={col}>
+                            <span key={col} className="break-words">
                               <strong className="text-slate-400">{col}:</strong> {display}
                             </span>
                           );
@@ -501,9 +458,9 @@ export default function HistoryView({
                       </div>
                     )}
 
-                    <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono pt-1 border-t border-slate-50">
-                      <span>{new Date(w.date).toLocaleTimeString('es-PE')}</span>
-                      <span>Semilla: {w.seedUsed}</span>
+                    <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-50">
+                      <span>{new Date(w.date).toLocaleDateString('es-PE')}</span>
+                      <span className="font-mono">{new Date(w.date).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}</span>
                     </div>
                   </article>
                 );
@@ -516,13 +473,13 @@ export default function HistoryView({
             <table className="w-full text-left border-collapse text-sm">
               <thead className="bg-gray-50 text-gray-500 uppercase text-xs">
                 <tr>
-                  <th className="py-3.5 px-6 font-semibold border-b border-gray-100">#</th>
-                  <th className="py-3.5 px-6 font-semibold border-b border-gray-100">Premio</th>
+                  <th className="py-3.5 px-4 lg:px-6 font-semibold border-b border-gray-100">#</th>
+                  <th className="py-3.5 px-4 lg:px-6 font-semibold border-b border-gray-100">Premio</th>
                   {tableColumns.map(col => (
-                    <th key={col} className="py-3.5 px-6 font-semibold border-b border-gray-100">{col}</th>
+                    <th key={col} className="py-3.5 px-4 lg:px-6 font-semibold border-b border-gray-100">{col}</th>
                   ))}
-                  <th className="py-3.5 px-6 font-semibold border-b border-gray-100 text-right">Semilla</th>
-                  <th className="py-3.5 px-6 font-semibold border-b border-gray-100 text-center">Acciones</th>
+                  <th className="py-3.5 px-4 lg:px-6 font-semibold border-b border-gray-100 text-right">Hora</th>
+                  <th className="py-3.5 px-4 lg:px-6 font-semibold border-b border-gray-100 text-center">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -535,13 +492,18 @@ export default function HistoryView({
                 ) : (
                   paginatedWinners.map(({ winner: w, originalIndex }) => {
                     const rawP = getUnencryptedParticipant(w);
+                    const matchedPrizeImg = w.prize.imageUrl || prizes.find((p) => p.id === w.prize.id)?.imageUrl;
                     return (
                       <tr key={`${w.seedUsed}-${originalIndex}`} className="hover:bg-gray-50/80">
-                        <td className="py-3.5 px-6 font-medium text-gray-400 tabular-nums">{originalIndex + 1}</td>
-                        <td className="py-3.5 px-6">
-                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 text-slate-800 font-medium text-xs">
-                            <i className="fa-solid fa-gift text-indigo-600 text-[11px]" aria-hidden="true" />
-                            <span>{w.prize.name}</span>
+                        <td className="py-3.5 px-4 lg:px-6 font-medium text-gray-400 tabular-nums">{originalIndex + 1}</td>
+                        <td className="py-3.5 px-4 lg:px-6">
+                          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-semibold text-xs max-w-[240px]">
+                            {matchedPrizeImg ? (
+                              <img src={matchedPrizeImg} alt="" className="w-5 h-5 rounded object-cover shrink-0 border border-slate-200" />
+                            ) : (
+                              <i className="fa-solid fa-gift text-indigo-600 text-[11px] shrink-0" aria-hidden="true" />
+                            )}
+                            <span className="break-words">{w.prize.name}</span>
                           </div>
                         </td>
                         {tableColumns.map(col => {
@@ -552,21 +514,24 @@ export default function HistoryView({
                             : (rawP[col] !== undefined ? rawP[col] : w.participant[col]);
                           const maskedVal = isPrimaryName ? undefined : w.participant[`_masked_${col}`];
                           return (
-                            <td key={col} className={`py-3.5 px-6 font-medium ${isPrimaryName ? 'text-gray-900 font-bold' : 'text-gray-700'}`}>
+                            <td key={col} className={`py-3.5 px-4 lg:px-6 font-medium break-words max-w-[260px] ${isPrimaryName ? 'text-gray-900 font-bold' : 'text-gray-700'}`}>
                               {getDisplayData(val, isSensitive, maskedVal)}
                             </td>
                           );
                         })}
-                        <td className="py-3.5 px-6 font-mono text-xs text-gray-400 text-right">{w.seedUsed}</td>
-                        <td className="py-3.5 px-6 text-center">
+                        <td className="py-3.5 px-4 lg:px-6 font-mono text-xs text-gray-400 text-right whitespace-nowrap">
+                          {new Date(w.date).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}
+                        </td>
+                        <td className="py-3.5 px-4 lg:px-6 text-center">
                           <div className="inline-flex items-center gap-1.5 justify-center">
                             <button
                               type="button"
                               onClick={() => exportCertificate(w)}
-                              className="p-1.5 rounded-lg hover:bg-indigo-50 text-indigo-600 inline-flex items-center justify-center cursor-pointer"
-                              title="Descargar Certificado individual en PDF"
+                              className="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                              title="Descargar Certificado corporativo en PDF"
                             >
-                              <i className="fa-solid fa-award text-base" aria-hidden="true" />
+                              <i className="fa-solid fa-award text-sm" aria-hidden="true" />
+                              <span className="hidden lg:inline">Certificado</span>
                             </button>
                             <button
                               type="button"
@@ -588,8 +553,8 @@ export default function HistoryView({
 
           {/* Pagination Footer */}
           {indexedFilteredWinners.length > 0 && (
-            <div className="px-6 py-4 bg-gray-50/60 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-gray-600">
-              <div>
+            <div className="px-4 sm:px-6 py-3.5 bg-gray-50/60 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-gray-600">
+              <div className="text-center sm:text-left">
                 Mostrando{' '}
                 <span className="font-bold text-gray-900">
                   {startIndex + 1}
@@ -602,7 +567,7 @@ export default function HistoryView({
                 ganadores
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-center sm:justify-end gap-1.5">
                 <button
                   onClick={() => setCurrentPage(1)}
                   disabled={safeCurrentPage === 1}

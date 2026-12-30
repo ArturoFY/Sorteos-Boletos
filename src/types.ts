@@ -6,6 +6,7 @@ export interface Prize {
   id: string;
   name: string;
   quantity?: number;
+  imageUrl?: string | null;
 }
 
 export interface RaffleConfig {
@@ -58,6 +59,7 @@ export interface LiveScreenState {
     name: string;
     remaining: number;
     total: number;
+    imageUrl?: string | null;
   } | null;
   totalRemainingPrizes: number;
   availablePoolCount: number;
@@ -70,6 +72,7 @@ export interface LiveScreenState {
   latestWinner: {
     participantName: string;
     prizeName: string;
+    prizeImageUrl?: string | null;
     date: string;
     seedUsed: string;
     attempt: number;
@@ -78,6 +81,7 @@ export interface LiveScreenState {
   recentWinners: {
     participantName: string;
     prizeName: string;
+    prizeImageUrl?: string | null;
     date: string;
     seedUsed: string;
   }[];

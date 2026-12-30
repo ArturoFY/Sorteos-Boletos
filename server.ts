@@ -15,6 +15,7 @@ import {
 } from './server/auth.ts';
 import { getDbPath } from './server/db.ts';
 import { startBackupScheduler } from './server/backup.ts';
+import { isSmartTvOrLegacyBrowser, renderSmartTvHtml } from './server/tvPage.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -265,6 +266,32 @@ async function startServer() {
       room.clients.delete(clientEntry);
       broadcastPresence(roomCode);
     });
+  });
+
+  // Dedicated ultra-compatible Smart TV page (Samsung Tizen, LG WebOS, legacy browsers)
+  app.get('/tv/:roomCode', (req, res) => {
+    const code = normalizeRoomCode(req.params.roomCode);
+    if (!code) {
+      res.redirect('/');
+      return;
+    }
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.send(renderSmartTvHtml(code));
+  });
+
+  // Auto-serve Smart TV HTML when opening ?pantalla=CODE on Smart TVs or older Chromium
+  app.get('/', (req, res, next) => {
+    const rawRoom = typeof req.query.pantalla === 'string' ? req.query.pantalla : '';
+    const code = normalizeRoomCode(rawRoom);
+    const ua = String(req.headers['user-agent'] || '');
+    if (code && (req.query.tv === '1' || isSmartTvOrLegacyBrowser(ua))) {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.send(renderSmartTvHtml(code));
+      return;
+    }
+    next();
   });
 
   if (process.env.NODE_ENV !== 'production') {

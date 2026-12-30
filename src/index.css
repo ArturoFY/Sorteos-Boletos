@@ -58,10 +58,13 @@
 html {
   scroll-padding-top: 4.5rem;
   scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  overflow-x: clip;
 }
 
 body {
+  min-height: 100vh;
   min-height: 100dvh;
+  overflow-x: clip;
   overflow-wrap: break-word;
   background-color: var(--bg-main);
   color: var(--text-main);

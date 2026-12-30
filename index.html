@@ -17,6 +17,27 @@
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      (function () {
+        var search = window.location.search || '';
+        var match = search.match(/[?&]pantalla=([^&]+)/i);
+        if (!match || !match[1]) return;
+        var roomCode = decodeURIComponent(match[1]).replace(/[^A-Za-z0-9_-]/g, '').toUpperCase().slice(0, 16);
+        if (!roomCode) return;
+        var redirected = false;
+        function goToTvMode() {
+          if (redirected) return;
+          var rootEl = document.getElementById('root');
+          if (rootEl && rootEl.childNodes && rootEl.childNodes.length > 0) return;
+          redirected = true;
+          window.location.replace('/tv/' + encodeURIComponent(roomCode));
+        }
+        window.addEventListener('error', function () {
+          setTimeout(goToTvMode, 250);
+        });
+        setTimeout(goToTvMode, 3000);
+      })();
+    </script>
   </body>
 </html>
 
