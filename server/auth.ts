@@ -20,6 +20,7 @@ export interface OperatorPermissions {
     export: boolean;
     runRaffle: boolean;
   };
+  allowedWinnerSessionIds: string[];
 }
 
 export const DEFAULT_OPERATOR_PERMISSIONS: OperatorPermissions = {
@@ -38,6 +39,7 @@ export const DEFAULT_OPERATOR_PERMISSIONS: OperatorPermissions = {
     export: false,
     runRaffle: false,
   },
+  allowedWinnerSessionIds: [],
 };
 
 export const FULL_ADMIN_PERMISSIONS: OperatorPermissions = {
@@ -56,6 +58,7 @@ export const FULL_ADMIN_PERMISSIONS: OperatorPermissions = {
     export: true,
     runRaffle: true,
   },
+  allowedWinnerSessionIds: [],
 };
 
 export function normalizeOperatorPermissions(raw: unknown, role: UserRole = 'operator'): OperatorPermissions {
@@ -74,10 +77,20 @@ export function normalizeOperatorPermissions(raw: unknown, role: UserRole = 'ope
     return {
       tabs: { ...DEFAULT_OPERATOR_PERMISSIONS.tabs },
       actions: { ...DEFAULT_OPERATOR_PERMISSIONS.actions },
+      allowedWinnerSessionIds: [],
     };
   }
   const t = parsed.tabs && typeof parsed.tabs === 'object' ? parsed.tabs : {};
   const a = parsed.actions && typeof parsed.actions === 'object' ? parsed.actions : {};
+  const allowedWinnerSessionIds: string[] = Array.isArray(parsed.allowedWinnerSessionIds)
+    ? Array.from(
+        new Set<string>(
+          parsed.allowedWinnerSessionIds
+            .map((id: unknown) => (typeof id === 'string' ? id.trim() : ''))
+            .filter((id: string): id is string => id.length > 0)
+        )
+      )
+    : [];
   const result: OperatorPermissions = {
     tabs: {
       sessions: Boolean(t.sessions),
@@ -85,7 +98,7 @@ export function normalizeOperatorPermissions(raw: unknown, role: UserRole = 'ope
       participants: Boolean(t.participants),
       prizes: Boolean(t.prizes),
       raffle: Boolean(t.raffle),
-      history: Boolean(t.history),
+      history: Boolean(t.history) || allowedWinnerSessionIds.length > 0,
     },
     actions: {
       share: a.share !== undefined ? Boolean(a.share) : true,
@@ -94,6 +107,7 @@ export function normalizeOperatorPermissions(raw: unknown, role: UserRole = 'ope
       export: Boolean(a.export),
       runRaffle: Boolean(a.runRaffle),
     },
+    allowedWinnerSessionIds,
   };
   // Ensure at least one tab is accessible
   if (!Object.values(result.tabs).some(Boolean)) {

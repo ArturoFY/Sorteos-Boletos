@@ -4,6 +4,7 @@ import type { AuthUser, OperatorPermissions, UserRole } from './auth';
 
 export interface AppStateResponse {
   sessions: RaffleSession[];
+  winnerSessions?: RaffleSession[];
   activeSessionId: string | null;
   customization: Customization | null;
   user?: AuthUser;

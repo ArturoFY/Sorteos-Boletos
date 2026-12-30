@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import type { Customization } from '../types';
+import type { Customization, RaffleSession } from '../types';
 import type { AuthUser, OperatorPermissions, UserRole } from '../utils/auth';
 import { DEFAULT_OPERATOR_PERMISSIONS } from '../utils/auth';
 import {
@@ -24,6 +24,7 @@ import { useNotification } from '../context/NotificationContext';
 interface AdminSaasViewProps {
   currentUser: AuthUser;
   customization: Customization;
+  sessions: RaffleSession[];
   onTenantSwitched: () => void;
 }
 
@@ -56,6 +57,7 @@ function cloneDefaultPermissions(): OperatorPermissions {
   return {
     tabs: { ...DEFAULT_OPERATOR_PERMISSIONS.tabs },
     actions: { ...DEFAULT_OPERATOR_PERMISSIONS.actions },
+    allowedWinnerSessionIds: [],
   };
 }
 
@@ -64,7 +66,14 @@ function summarizeOperatorPermissions(perms?: OperatorPermissions): string[] {
   const labels: string[] = [];
   if (perms.tabs.tickets) labels.push('Boletos');
   if (perms.tabs.participants) labels.push('Participantes');
-  if (perms.tabs.history) labels.push('Ganadores');
+  const winnerSessionsCount = perms.allowedWinnerSessionIds?.length || 0;
+  if (perms.tabs.history || winnerSessionsCount > 0) {
+    labels.push(
+      winnerSessionsCount > 0
+        ? `Ganadores (${winnerSessionsCount} ${winnerSessionsCount === 1 ? 'sorteo' : 'sorteos'})`
+        : 'Ganadores'
+    );
+  }
   if (perms.tabs.prizes) labels.push('Premios');
   if (perms.tabs.raffle) labels.push('Sorteo');
   if (perms.tabs.sessions) labels.push('Sesiones');
@@ -75,15 +84,21 @@ function PermissionsEditor({
   value,
   onChange,
   accentColor,
+  sessions,
 }: {
   value: OperatorPermissions;
   onChange: (next: OperatorPermissions) => void;
   accentColor: string;
+  sessions: RaffleSession[];
 }) {
   const toggleTab = (key: keyof OperatorPermissions['tabs']) => {
+    const nextChecked = !value.tabs[key];
     onChange({
       ...value,
-      tabs: { ...value.tabs, [key]: !value.tabs[key] },
+      tabs: { ...value.tabs, [key]: nextChecked },
+      // If admin explicitly turns off history tab, also clear specific winner sessions
+      allowedWinnerSessionIds:
+        key === 'history' && !nextChecked ? [] : value.allowedWinnerSessionIds || [],
     });
   };
 
@@ -91,6 +106,22 @@ function PermissionsEditor({
     onChange({
       ...value,
       actions: { ...value.actions, [key]: !value.actions[key] },
+    });
+  };
+
+  const toggleWinnerSession = (sessionId: string) => {
+    const current = value.allowedWinnerSessionIds || [];
+    const exists = current.includes(sessionId);
+    const nextIds = exists
+      ? current.filter((id) => id !== sessionId)
+      : [...current, sessionId];
+    onChange({
+      ...value,
+      tabs: {
+        ...value.tabs,
+        history: nextIds.length > 0 ? true : value.tabs.history,
+      },
+      allowedWinnerSessionIds: nextIds,
     });
   };
 
@@ -127,6 +158,49 @@ function PermissionsEditor({
           })}
         </div>
       </div>
+
+      {/* Saved raffles whose winners this seller can inspect without needing "Mis Sorteos" */}
+      {sessions.length > 0 && (
+        <div className="pt-2 border-t border-slate-200/80">
+          <p className="text-[11px] font-extrabold text-slate-800 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+            <i className="fa-solid fa-trophy" style={{ color: accentColor }} aria-hidden="true" />
+            <span>Ver ganadores de sorteos guardados</span>
+          </p>
+          <p className="text-[10px] text-slate-500 mb-2 leading-snug">
+            Marca los sorteos cuyos ganadores podrá ver este vendedor (sin activar &quot;Mis Sorteos&quot;).
+          </p>
+          <div className="space-y-1 max-h-36 overflow-y-auto pr-0.5">
+            {sessions.map((s) => {
+              const checked = (value.allowedWinnerSessionIds || []).includes(s.id);
+              const winnersCount = s.winners?.length || 0;
+              return (
+                <label
+                  key={s.id}
+                  className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer select-none transition-colors ${
+                    checked
+                      ? 'bg-white border-amber-300 text-slate-900 shadow-2xs'
+                      : 'bg-slate-100/60 border-transparent text-slate-600 hover:bg-white'
+                  }`}
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleWinnerSession(s.id)}
+                      className="rounded w-3.5 h-3.5 shrink-0"
+                      style={{ accentColor }}
+                    />
+                    <span className="truncate">{s.name}</span>
+                  </span>
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 shrink-0 tabular-nums">
+                    {winnersCount} {winnersCount === 1 ? 'ganador' : 'ganadores'}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="pt-2 border-t border-slate-200/80">
         <p className="text-[11px] font-extrabold text-slate-800 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
@@ -179,6 +253,7 @@ function formatRangeLabel(start: number | null, end: number | null): string {
 export default function AdminSaasView({
   currentUser,
   customization,
+  sessions,
   onTenantSwitched,
 }: AdminSaasViewProps) {
   const { success, error, confirm } = useNotification();
@@ -275,6 +350,9 @@ export default function AdminSaasView({
         ? {
             tabs: { ...DEFAULT_OPERATOR_PERMISSIONS.tabs, ...u.permissions.tabs },
             actions: { ...DEFAULT_OPERATOR_PERMISSIONS.actions, ...u.permissions.actions },
+            allowedWinnerSessionIds: Array.isArray(u.permissions.allowedWinnerSessionIds)
+              ? [...u.permissions.allowedWinnerSessionIds]
+              : [],
           }
         : cloneDefaultPermissions()
     );
@@ -561,6 +639,7 @@ export default function AdminSaasView({
                 value={newPermissions}
                 onChange={setNewPermissions}
                 accentColor={customization.primaryColor}
+                sessions={sessions}
               />
             )}
 
@@ -1108,6 +1187,7 @@ export default function AdminSaasView({
                 value={editPermissions}
                 onChange={setEditPermissions}
                 accentColor={customization.primaryColor}
+                sessions={sessions}
               />
             )}
 

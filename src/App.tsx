@@ -158,6 +158,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
 
   const [sessions, setSessions] = useState<RaffleSession[]>([]);
+  const [winnerSessions, setWinnerSessions] = useState<RaffleSession[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [rawParticipants, setRawParticipants] = useState<Participant[]>([]);
   const [columns, setColumns] = useState<string[]>([]);
@@ -257,6 +258,12 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
           setCustomization(DEFAULT_CUSTOMIZATION);
         }
 
+        if (state.winnerSessions) {
+          setWinnerSessions(state.winnerSessions);
+        } else {
+          setWinnerSessions(state.sessions || []);
+        }
+
         if (state.sessions && state.sessions.length > 0) {
           setSessions(state.sessions);
           const target =
@@ -285,6 +292,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
           await saveActiveSessionIdApi(saved.id);
           if (!active) return;
           setSessions([saved]);
+          setWinnerSessions([saved]);
           applySessionToState(saved);
         } else {
           setSessions([]);
@@ -1123,6 +1131,8 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
                 canShare={userPermissions.actions.share}
                 canExport={userPermissions.actions.export}
                 canDelete={userPermissions.actions.delete}
+                winnerSessions={userRole === 'operator' ? winnerSessions : sessions}
+                activeSessionId={activeSessionId}
               />
             )}
 
@@ -1130,6 +1140,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
               <AdminSaasView
                 currentUser={authUser}
                 customization={customization}
+                sessions={sessions}
                 onTenantSwitched={() => {
                   setReloadNonce((n) => n + 1);
                   setCurrentTab('sessions');

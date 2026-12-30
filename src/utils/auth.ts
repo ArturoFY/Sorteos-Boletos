@@ -16,6 +16,7 @@ export interface OperatorPermissions {
     export: boolean;
     runRaffle: boolean;
   };
+  allowedWinnerSessionIds: string[];
 }
 
 export const DEFAULT_OPERATOR_PERMISSIONS: OperatorPermissions = {
@@ -34,6 +35,7 @@ export const DEFAULT_OPERATOR_PERMISSIONS: OperatorPermissions = {
     export: false,
     runRaffle: false,
   },
+  allowedWinnerSessionIds: [],
 };
 
 export const FULL_ADMIN_PERMISSIONS: OperatorPermissions = {
@@ -52,6 +54,7 @@ export const FULL_ADMIN_PERMISSIONS: OperatorPermissions = {
     export: true,
     runRaffle: true,
   },
+  allowedWinnerSessionIds: [],
 };
 
 export interface AuthUser {
@@ -72,6 +75,15 @@ export function getEffectivePermissions(user?: AuthUser | null): OperatorPermiss
   }
   const p = user.permissions;
   if (!p) return DEFAULT_OPERATOR_PERMISSIONS;
+  const allowedWinnerSessionIds = Array.isArray(p.allowedWinnerSessionIds)
+    ? Array.from(
+        new Set(
+          p.allowedWinnerSessionIds
+            .map((id) => (typeof id === 'string' ? id.trim() : ''))
+            .filter(Boolean)
+        )
+      )
+    : [];
   return {
     tabs: {
       sessions: Boolean(p.tabs?.sessions),
@@ -79,7 +91,7 @@ export function getEffectivePermissions(user?: AuthUser | null): OperatorPermiss
       participants: Boolean(p.tabs?.participants),
       prizes: Boolean(p.tabs?.prizes),
       raffle: Boolean(p.tabs?.raffle),
-      history: Boolean(p.tabs?.history),
+      history: Boolean(p.tabs?.history) || allowedWinnerSessionIds.length > 0,
     },
     actions: {
       share: p.actions?.share !== undefined ? Boolean(p.actions.share) : true,
@@ -88,6 +100,7 @@ export function getEffectivePermissions(user?: AuthUser | null): OperatorPermiss
       export: Boolean(p.actions?.export),
       runRaffle: Boolean(p.actions?.runRaffle),
     },
+    allowedWinnerSessionIds,
   };
 }
 

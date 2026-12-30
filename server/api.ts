@@ -530,6 +530,7 @@ export function createApiRouter(): Router {
     let sessions = allSessions;
 
     // Operators (sellers) only see and stay in sessions where allowOperatorEmission !== false
+    let winnerSessions = allSessions;
     if (req.authUser?.role === 'operator') {
       const openSessions = allSessions.filter((s) => s.config?.allowOperatorEmission !== false);
       sessions = openSessions;
@@ -537,12 +538,37 @@ export function createApiRouter(): Router {
       if (!activeIsOpen) {
         activeSessionId = openSessions[0]?.id ?? null;
       }
+
+      const allowedIds = req.authUser.permissions?.allowedWinnerSessionIds || [];
+      if (allowedIds.length > 0) {
+        const allowedSet = new Set(allowedIds);
+        winnerSessions = allSessions
+          .filter((s) => allowedSet.has(s.id))
+          .map((s) => {
+            const winnerParticipantIds = new Set(
+              (s.winners || []).map((w: any) => w?.participant?._id).filter(Boolean)
+            );
+            const winnerParticipants = (s.participants || []).filter((p: any) =>
+              p?._id ? winnerParticipantIds.has(p._id) : false
+            );
+            return {
+              ...s,
+              participants: winnerParticipants,
+              tickets: [],
+            };
+          });
+      } else if (req.authUser.permissions?.tabs?.history) {
+        winnerSessions = openSessions;
+      } else {
+        winnerSessions = [];
+      }
     }
 
     const customization = getTenantSetting(tenantId, 'customization', null);
 
     res.json({
       sessions,
+      winnerSessions,
       activeSessionId,
       customization,
       user: req.authUser,

@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { RaffleConfig, Customization, WinnerRecord, Participant, Prize } from '../types';
+import React, { useState, useMemo, useEffect } from 'react';
+import { RaffleConfig, Customization, WinnerRecord, Participant, Prize, RaffleSession } from '../types';
 import { 
   AlertTriangle, 
   X, 
@@ -39,6 +39,8 @@ interface HistoryViewProps {
   canShare?: boolean;
   canExport?: boolean;
   canDelete?: boolean;
+  winnerSessions?: RaffleSession[];
+  activeSessionId?: string | null;
 }
 
 function extractWinnerPhone(participant: Participant): string {
@@ -70,21 +72,61 @@ function triggerBlobDownload(blob: Blob, fileName: string) {
 }
 
 export default function HistoryView({ 
-  winners, 
+  winners: activeWinners, 
   setWinners, 
-  config, 
+  config: activeConfig, 
   customization, 
-  rawParticipants, 
-  columns,
+  rawParticipants: activeRawParticipants, 
+  columns: activeColumns,
   setRawParticipants,
   tenantName,
-  sessionName,
-  prizes = [],
+  sessionName: activeSessionName,
+  prizes: activePrizes = [],
   canShare = true,
   canExport = true,
-  canDelete = true,
+  canDelete: rawCanDelete = true,
+  winnerSessions = [],
+  activeSessionId = null,
 }: HistoryViewProps) {
   const { success, error, info, confirm } = useNotification();
+
+  // Selected saved raffle to inspect winners from (supports operator per-session grants)
+  const [selectedSessionId, setSelectedSessionId] = useState<string>(() => {
+    if (activeSessionId && winnerSessions.some((s) => s.id === activeSessionId)) {
+      return activeSessionId;
+    }
+    return winnerSessions[0]?.id || activeSessionId || '';
+  });
+
+  useEffect(() => {
+    if (winnerSessions.length === 0) return;
+    if (!winnerSessions.some((s) => s.id === selectedSessionId)) {
+      const nextId =
+        activeSessionId && winnerSessions.some((s) => s.id === activeSessionId)
+          ? activeSessionId
+          : winnerSessions[0].id;
+      setSelectedSessionId(nextId);
+    }
+  }, [winnerSessions, activeSessionId, selectedSessionId]);
+
+  const selectedSessionObj = useMemo(
+    () => winnerSessions.find((s) => s.id === selectedSessionId) || null,
+    [winnerSessions, selectedSessionId]
+  );
+
+  const isViewingActiveSession =
+    !selectedSessionObj || (Boolean(activeSessionId) && selectedSessionObj.id === activeSessionId);
+
+  const winners = isViewingActiveSession ? activeWinners : selectedSessionObj.winners || [];
+  const rawParticipants = isViewingActiveSession
+    ? activeRawParticipants
+    : selectedSessionObj.participants || [];
+  const columns = isViewingActiveSession ? activeColumns : selectedSessionObj.columns || [];
+  const config = isViewingActiveSession ? activeConfig : selectedSessionObj.config || activeConfig;
+  const prizes = isViewingActiveSession ? activePrizes : selectedSessionObj.prizes || [];
+  const sessionName = isViewingActiveSession ? activeSessionName : selectedSessionObj.name;
+  const canDelete = rawCanDelete && isViewingActiveSession;
+
   // Removal modal state
   const [selectedWinnerIndex, setSelectedWinnerIndex] = useState<number | null>(null);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
@@ -404,6 +446,47 @@ export default function HistoryView({
           </div>
         )}
       </div>
+
+      {/* Saved Raffle Selector (allows sellers with per-session grants to view winners without Mis Sorteos) */}
+      {(winnerSessions.length > 1 || (winnerSessions.length === 1 && !isViewingActiveSession)) && (
+        <div className="clay-card-sm p-3 sm:p-3.5 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <i className="fa-solid fa-folder-open text-sm" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#7C6E65]">
+                Sorteo consultado
+              </p>
+              <p className="text-xs font-bold text-[var(--text-main)] truncate">
+                {sessionName || 'Sorteo actual'}
+              </p>
+            </div>
+          </div>
+
+          {winnerSessions.length > 1 && (
+            <select
+              aria-label="Seleccionar sorteo para ver ganadores"
+              value={selectedSessionId}
+              onChange={(e) => {
+                setSelectedSessionId(e.target.value);
+                setCurrentPage(1);
+                setSearchQuery('');
+              }}
+              className="clay-input px-3 py-2 bg-white text-xs sm:text-sm font-bold text-[var(--text-main)] cursor-pointer sm:min-w-[260px]"
+            >
+              {winnerSessions.map((s) => {
+                const count = s.id === activeSessionId ? activeWinners.length : (s.winners?.length || 0);
+                return (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({count} {count === 1 ? 'ganador' : 'ganadores'})
+                  </option>
+                );
+              })}
+            </select>
+          )}
+        </div>
+      )}
 
       {/* Horizontal 3-column KPI Summary Bar */}
       <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-5">
