@@ -46,13 +46,20 @@ class SoundManager {
     this.init();
     if (!this.ctx) return;
     
-    // Play a happy chord
-    this.playTone(523.25, 'sine', 0.5, 0.1); // C5
-    this.playTone(659.25, 'sine', 0.5, 0.1); // E5
-    this.playTone(783.99, 'sine', 0.5, 0.1); // G5
-    setTimeout(() => {
-      this.playTone(1046.50, 'sine', 0.8, 0.1); // C6
-    }, 150);
+    // Festive celebratory fanfare arpeggio + grand major finale chord
+    const notes = [
+      { f: 523.25, t: 0, d: 0.22, v: 0.12 },    // C5
+      { f: 659.25, t: 110, d: 0.22, v: 0.12 },  // E5
+      { f: 783.99, t: 220, d: 0.25, v: 0.13 },  // G5
+      { f: 1046.50, t: 340, d: 0.65, v: 0.15 }, // C6
+      { f: 1318.51, t: 480, d: 0.85, v: 0.13 }, // E6
+      { f: 1567.98, t: 480, d: 0.9, v: 0.1 },   // G6
+    ];
+    notes.forEach((n) => {
+      setTimeout(() => {
+        this.playTone(n.f, 'triangle', n.d, n.v);
+      }, n.t);
+    });
   }
 
   playLoser() {

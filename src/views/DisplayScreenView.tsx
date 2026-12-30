@@ -15,6 +15,7 @@ import {
   LogOut,
   Sparkles,
   X,
+  Crown,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { Customization, LiveScreenState } from '../types';
@@ -66,7 +67,7 @@ export default function DisplayScreenView({
     };
   }, [roomCode]);
 
-  // Trigger audio and confetti effects on the display screen when state changes
+  // Trigger audio and festive fireworks/confetti effects when state changes
   useEffect(() => {
     if (!liveState) return;
 
@@ -83,21 +84,44 @@ export default function DisplayScreenView({
     } else if (phase === 'al-agua' && prevPhaseRef.current !== 'al-agua') {
       if (soundEnabled) sounds.playLoser();
     } else if (phase === 'winner') {
-      const winnerSeed = latestWinner?.seedUsed || 'winner';
+      const winnerSeed = latestWinner?.seedUsed || latestWinner?.date || 'winner';
       if (prevPhaseRef.current !== 'winner' || prevWinnerSeedRef.current !== winnerSeed) {
         prevWinnerSeedRef.current = winnerSeed;
         if (soundEnabled) sounds.playWinner();
 
-        const end = Date.now() + 3500;
         const colors = [
+          '#FFD700',
+          '#FFA500',
           customization?.primaryColor || '#F26522',
           customization?.secondaryColor || '#FFC23D',
-          '#ffffff',
+          '#FFFFFF',
+          '#34D399',
         ];
 
+        // Big opening firework burst from center-top
+        confetti({
+          particleCount: 110,
+          spread: 110,
+          startVelocity: 48,
+          origin: { x: 0.5, y: 0.42 },
+          colors,
+        });
+
+        // Staggered side fireworks
+        setTimeout(() => {
+          confetti({ particleCount: 70, spread: 80, origin: { x: 0.2, y: 0.55 }, colors });
+          confetti({ particleCount: 70, spread: 80, origin: { x: 0.8, y: 0.55 }, colors });
+        }, 420);
+
+        setTimeout(() => {
+          confetti({ particleCount: 90, spread: 120, origin: { x: 0.5, y: 0.35 }, colors });
+        }, 950);
+
+        // Continuous celebratory side cannons for 4.5 seconds
+        const end = Date.now() + 4500;
         (function frame() {
-          confetti({ particleCount: 7, angle: 60, spread: 60, origin: { x: 0 }, colors });
-          confetti({ particleCount: 7, angle: 120, spread: 60, origin: { x: 1 }, colors });
+          confetti({ particleCount: 6, angle: 60, spread: 65, origin: { x: 0, y: 0.72 }, colors });
+          confetti({ particleCount: 6, angle: 120, spread: 65, origin: { x: 1, y: 0.72 }, colors });
           if (Date.now() < end) {
             requestAnimationFrame(frame);
           }
@@ -119,35 +143,43 @@ export default function DisplayScreenView({
   };
 
   const activeCustomization = liveState?.customization || defaultCustomization;
+  const primary = activeCustomization.primaryColor || '#F26522';
+  const secondary = activeCustomization.secondaryColor || '#FFC23D';
   const recentWinners = liveState?.recentWinners || [];
   const activePrizeImage =
     liveState?.phase === 'winner'
       ? liveState?.latestWinner?.prizeImageUrl || liveState?.selectedPrize?.imageUrl
       : liveState?.selectedPrize?.imageUrl;
 
+  const isWinnerPhase = liveState?.phase === 'winner';
+
   return (
     <div
-      className="min-h-screen w-full flex flex-col justify-between overflow-x-hidden select-none transition-colors duration-300 relative"
+      className="min-h-screen w-full flex flex-col justify-between overflow-x-hidden select-none relative text-white"
       style={{
-        backgroundColor: activeCustomization.backgroundColor || '#FDF8F5',
-        color: activeCustomization.textColor || '#2D241E',
+        backgroundColor: '#0A0F1E',
+        backgroundImage: isWinnerPhase
+          ? `radial-gradient(circle at 50% 25%, rgba(255, 215, 0, 0.28) 0%, transparent 55%), radial-gradient(circle at 18% 85%, ${primary}44 0%, transparent 50%), radial-gradient(circle at 82% 85%, ${secondary}33 0%, transparent 50%), linear-gradient(180deg, #0E152B 0%, #070B17 100%)`
+          : `radial-gradient(circle at 50% 15%, ${primary}38 0%, transparent 52%), radial-gradient(circle at 85% 90%, ${secondary}24 0%, transparent 48%), linear-gradient(180deg, #0D1426 0%, #070B16 100%)`,
         fontFamily: activeCustomization.fontFamily,
       }}
     >
-      {/* Compact Broadcast Header (Maximizes vertical space for main raffle stage) */}
-      <header className="w-full h-16 sm:h-[72px] bg-white border-b border-slate-200/80 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4 shadow-xs z-20 shrink-0">
+      {/* Top Broadcast Show Header */}
+      <header className="w-full h-16 sm:h-[74px] bg-slate-950/80 border-b border-white/10 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4 z-20 shrink-0">
         <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
           {activeCustomization.logoUrl ? (
-            <img
-              src={activeCustomization.logoUrl}
-              alt="Logo"
-              className="h-10 sm:h-11 w-auto max-w-[140px] object-contain rounded-xl bg-slate-50 p-1 border border-slate-100 shrink-0"
-            />
+            <div className="h-11 sm:h-12 px-2.5 rounded-xl bg-white flex items-center justify-center shadow-md shrink-0">
+              <img
+                src={activeCustomization.logoUrl}
+                alt="Logo"
+                className="h-8 sm:h-9 w-auto max-w-[130px] object-contain"
+              />
+            </div>
           ) : (
             <div
-              className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center text-white shadow-sm shrink-0"
+              className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center text-white shadow-lg shrink-0"
               style={{
-                background: `linear-gradient(135deg, ${activeCustomization.primaryColor}, ${activeCustomization.secondaryColor})`,
+                background: `linear-gradient(135deg, ${primary}, ${secondary})`,
               }}
             >
               <Trophy className="w-5 h-5" />
@@ -156,18 +188,18 @@ export default function DisplayScreenView({
 
           <div className="min-w-0">
             <div className="flex items-center gap-2 min-w-0">
-              <h1 className="text-base sm:text-xl lg:text-2xl font-black text-slate-900 truncate">
-                {liveState?.sessionName || 'Sorteo Oficial en Vivo'}
+              <h1 className="text-base sm:text-xl lg:text-2xl font-black text-white tracking-tight truncate">
+                {liveState?.sessionName || 'Gran Sorteo en Vivo'}
               </h1>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] sm:text-xs font-black uppercase tracking-wider bg-red-50 text-red-600 border border-red-200 shrink-0">
-                <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] sm:text-xs font-black uppercase tracking-wider bg-red-500/20 text-red-300 border border-red-400/40 shrink-0">
+                <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
                 EN VIVO
               </span>
             </div>
-            <p className="text-[11px] sm:text-xs text-slate-500 font-medium truncate">
-              Sala <span className="font-mono font-bold text-slate-700">{roomCode}</span>
+            <p className="text-[11px] sm:text-xs text-slate-400 font-medium truncate">
+              Sala <span className="font-mono font-bold text-slate-200">{roomCode}</span>
               <span className="hidden sm:inline">
-                {' '}· {liveState ? 'Conectado en tiempo real' : 'Esperando señal...'}
+                {' '}· {liveState ? 'Transmisión sincronizada' : 'Esperando señal...'}
               </span>
             </p>
           </div>
@@ -179,33 +211,31 @@ export default function DisplayScreenView({
           <button
             type="button"
             onClick={() => setShowWinnersDrawer((prev) => !prev)}
-            className="px-2.5 sm:px-3.5 py-2 rounded-xl border text-xs font-black flex items-center gap-1.5 transition-colors cursor-pointer"
-            style={
-              showWinnersDrawer || recentWinners.length > 0
-                ? {
-                    backgroundColor: activeCustomization.primaryColor,
-                    borderColor: activeCustomization.primaryColor,
-                    color: '#ffffff',
-                  }
-                : {
-                    backgroundColor: '#ffffff',
-                    borderColor: '#e2e8f0',
-                    color: '#475569',
-                  }
-            }
+            className="px-3 sm:px-4 py-2 rounded-xl border text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer shadow-md"
+            style={{
+              background:
+                showWinnersDrawer || recentWinners.length > 0
+                  ? `linear-gradient(135deg, ${primary}, ${secondary})`
+                  : 'rgba(255,255,255,0.08)',
+              borderColor:
+                showWinnersDrawer || recentWinners.length > 0
+                  ? 'rgba(255,255,255,0.25)'
+                  : 'rgba(255,255,255,0.14)',
+              color: '#ffffff',
+            }}
             title="Ver cuadro desplegable de ganadores"
           >
             <Trophy className="w-4 h-4 shrink-0" />
             <span className="hidden sm:inline">Ganadores</span>
-            <span className="px-1.5 py-0.5 rounded-full bg-black/15 text-[11px] font-black tabular-nums">
+            <span className="px-1.5 py-0.5 rounded-full bg-black/25 text-[11px] font-black tabular-nums">
               {recentWinners.length}
             </span>
           </button>
 
-          <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold">
+          <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-white/8 border border-white/10 text-slate-300 text-xs font-bold">
             <Radio
               className={`w-3.5 h-3.5 ${
-                isConnected || liveState ? 'text-emerald-600' : 'text-amber-500'
+                isConnected || liveState ? 'text-emerald-400' : 'text-amber-400'
               }`}
             />
             <span>{liveState ? 'En línea' : 'Esperando'}</span>
@@ -216,8 +246,8 @@ export default function DisplayScreenView({
             onClick={() => setSoundEnabled((prev) => !prev)}
             className={`p-2 sm:px-3 sm:py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
               soundEnabled
-                ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
-                : 'bg-slate-100 border-slate-200 text-slate-500'
+                ? 'bg-white/12 border-white/20 text-white'
+                : 'bg-white/5 border-white/10 text-slate-400'
             }`}
             title={soundEnabled ? 'Silenciar sonidos' : 'Activar sonidos'}
           >
@@ -228,7 +258,7 @@ export default function DisplayScreenView({
           <button
             type="button"
             onClick={toggleFullScreen}
-            className="p-2 sm:px-3 sm:py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="p-2 sm:px-3 sm:py-2 rounded-xl border border-white/15 bg-white/8 hover:bg-white/15 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
             title={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
           >
             {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
@@ -240,7 +270,7 @@ export default function DisplayScreenView({
           <button
             type="button"
             onClick={onExit}
-            className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-red-50 hover:border-red-200 text-slate-600 hover:text-red-600 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="p-2 rounded-xl border border-white/15 bg-white/8 hover:bg-red-500/25 hover:border-red-400/40 text-slate-300 hover:text-red-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
             title="Salir del modo pantalla"
           >
             <LogOut className="w-4 h-4" />
@@ -248,27 +278,27 @@ export default function DisplayScreenView({
         </div>
       </header>
 
-      {/* Main Broadcast Stage — FULL WIDTH (occupies ~90%+ of screen) */}
-      <main className="flex-1 w-full flex flex-col items-center justify-center px-4 sm:px-8 lg:px-12 py-4 sm:py-6">
+      {/* Main Broadcast Stage — FULL WIDTH TV SHOW STAGE */}
+      <main className="flex-1 w-full flex flex-col items-center justify-center px-4 sm:px-8 lg:px-12 py-4 sm:py-6 relative z-10">
         {!liveState ? (
           /* Waiting for Host State */
-          <div className="w-full max-w-2xl bg-white rounded-3xl p-8 sm:p-12 text-center shadow-xl border border-slate-100 animate-in fade-in">
+          <div className="w-full max-w-2xl bg-slate-900/80 rounded-[2rem] p-8 sm:p-12 text-center shadow-2xl border border-white/15">
             <div
               className="w-20 h-20 mx-auto mb-6 rounded-3xl flex items-center justify-center text-white shadow-lg"
               style={{
-                background: `linear-gradient(135deg, ${activeCustomization.primaryColor}, ${activeCustomization.secondaryColor})`,
+                background: `linear-gradient(135deg, ${primary}, ${secondary})`,
               }}
             >
               <Tv className="w-10 h-10" />
             </div>
-            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mb-2 break-words">
-              Pantalla Vinculada Correctamente
+            <h2 className="text-2xl sm:text-4xl font-black text-white mb-2 break-words">
+              Pantalla Lista para el Show
             </h2>
-            <p className="text-slate-500 text-sm sm:text-base mb-6 break-words">
-              Conectado a la sala <strong className="font-mono text-slate-800">{roomCode}</strong>. El sorteo aparecerá aquí automáticamente cuando el organizador inicie.
+            <p className="text-slate-300 text-sm sm:text-base mb-6 break-words">
+              Conectado a la sala <strong className="font-mono text-amber-300">{roomCode}</strong>. El sorteo aparecerá aquí automáticamente al iniciar.
             </p>
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">
-              <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 text-slate-200 text-xs font-bold border border-white/15">
+              <Loader2 className="w-4 h-4 animate-spin text-amber-300" />
               <span>Esperando transmisión en vivo...</span>
             </div>
           </div>
@@ -279,10 +309,15 @@ export default function DisplayScreenView({
               <motion.div
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="w-full bg-white rounded-[2rem] p-6 sm:p-10 lg:p-14 shadow-xl border border-slate-100"
+                className="w-full rounded-[2rem] p-6 sm:p-10 lg:p-12 shadow-2xl border border-white/15 bg-slate-900/75 relative overflow-hidden"
               >
+                <div
+                  className="absolute top-0 left-0 w-full h-2"
+                  style={{ background: `linear-gradient(90deg, ${primary}, #FFD700, ${secondary})` }}
+                />
+
                 {liveState.selectedPrize?.imageUrl ? (
-                  <div className="mx-auto mb-5 w-36 h-36 sm:w-48 sm:h-48 lg:w-56 lg:h-56 rounded-3xl bg-slate-50 border border-slate-200/80 p-3 flex items-center justify-center shadow-md overflow-hidden">
+                  <div className="mx-auto mb-5 w-40 h-40 sm:w-52 sm:h-52 lg:w-60 lg:h-60 rounded-3xl bg-white p-3 border-2 border-amber-300/60 flex items-center justify-center shadow-[0_0_45px_rgba(255,215,0,0.22)] overflow-hidden">
                     <img
                       src={liveState.selectedPrize.imageUrl}
                       alt={liveState.selectedPrize.name}
@@ -291,32 +326,34 @@ export default function DisplayScreenView({
                   </div>
                 ) : (
                   <div
-                    className="w-20 h-20 sm:w-24 sm:h-24 mx-auto mb-5 rounded-3xl flex items-center justify-center text-white shadow-lg"
+                    className="w-20 h-20 sm:w-24 sm:h-24 mx-auto mb-5 rounded-3xl flex items-center justify-center text-white shadow-xl"
                     style={{
-                      background: `linear-gradient(135deg, ${activeCustomization.primaryColor}, ${activeCustomization.secondaryColor})`,
+                      background: `linear-gradient(135deg, ${primary}, ${secondary})`,
                     }}
                   >
                     <Sparkles className="w-10 h-10 sm:w-12 sm:h-12" />
                   </div>
                 )}
 
-                <h2 className="text-[clamp(2rem,5vw,4rem)] font-black text-slate-900 tracking-tight leading-tight mb-4 break-words">
-                  ¡Sorteo Preparado!
+                <div className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-white/10 border border-white/15 text-amber-300 text-xs font-extrabold uppercase tracking-widest mb-3">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Próximo Sorteo en Vivo</span>
+                </div>
+
+                <h2 className="text-[clamp(2rem,5vw,3.75rem)] font-black text-white tracking-tight leading-tight mb-4 break-words">
+                  ¡Prepárate para Ganar!
                 </h2>
 
                 {liveState.selectedPrize ? (
-                  <div className="max-w-3xl mx-auto mt-4 p-5 sm:p-7 rounded-2xl bg-slate-50 border border-slate-200/80">
-                    <div className="text-xs font-bold uppercase tracking-widest text-slate-400 mb-1.5">
-                      Próximo Premio a Sortear
+                  <div className="max-w-3xl mx-auto mt-3 p-5 sm:p-6 rounded-2xl bg-white/8 border border-white/15">
+                    <div className="text-xs font-bold uppercase tracking-widest text-amber-300/90 mb-1">
+                      Premio en Juego
                     </div>
-                    <div className="flex items-center justify-center gap-3 text-[clamp(1.5rem,3.5vw,2.75rem)] font-black text-slate-900 leading-tight break-words">
-                      <Gift
-                        className="w-7 h-7 sm:w-9 sm:h-9 shrink-0"
-                        style={{ color: activeCustomization.primaryColor }}
-                      />
+                    <div className="flex items-center justify-center gap-3 text-[clamp(1.5rem,3.5vw,2.75rem)] font-black text-white leading-tight break-words">
+                      <Gift className="w-7 h-7 sm:w-9 sm:h-9 shrink-0 text-amber-300" />
                       <span className="break-words min-w-0">{liveState.selectedPrize.name}</span>
                     </div>
-                    <div className="mt-2 text-xs sm:text-sm font-bold text-emerald-700">
+                    <div className="mt-2 text-xs sm:text-sm font-bold text-emerald-300">
                       {liveState.selectedPrize.remaining} de {liveState.selectedPrize.total}{' '}
                       {liveState.selectedPrize.total === 1
                         ? 'unidad disponible'
@@ -325,25 +362,25 @@ export default function DisplayScreenView({
                   </div>
                 ) : null}
 
-                <div className="grid grid-cols-3 gap-3 sm:gap-5 max-w-2xl mx-auto mt-6 sm:mt-8">
-                  <div className="p-3.5 sm:p-5 rounded-2xl bg-slate-50 border border-slate-100">
-                    <div className="text-2xl sm:text-4xl font-black text-slate-900 tabular-nums">
+                <div className="grid grid-cols-3 gap-3 sm:gap-5 max-w-2xl mx-auto mt-6">
+                  <div className="p-3.5 sm:p-5 rounded-2xl bg-white/6 border border-white/10">
+                    <div className="text-2xl sm:text-4xl font-black text-white tabular-nums">
                       {liveState.availablePoolCount}
                     </div>
                     <div className="text-[11px] sm:text-xs font-bold text-slate-400 uppercase mt-0.5">
                       Participantes
                     </div>
                   </div>
-                  <div className="p-3.5 sm:p-5 rounded-2xl bg-slate-50 border border-slate-100">
-                    <div className="text-2xl sm:text-4xl font-black text-slate-900 tabular-nums">
+                  <div className="p-3.5 sm:p-5 rounded-2xl bg-white/6 border border-white/10">
+                    <div className="text-2xl sm:text-4xl font-black text-amber-300 tabular-nums">
                       {liveState.totalRemainingPrizes}
                     </div>
                     <div className="text-[11px] sm:text-xs font-bold text-slate-400 uppercase mt-0.5">
                       Premios Disp.
                     </div>
                   </div>
-                  <div className="p-3.5 sm:p-5 rounded-2xl bg-slate-50 border border-slate-100">
-                    <div className="text-2xl sm:text-4xl font-black text-slate-900 tabular-nums">
+                  <div className="p-3.5 sm:p-5 rounded-2xl bg-white/6 border border-white/10">
+                    <div className="text-2xl sm:text-4xl font-black text-emerald-300 tabular-nums">
                       {recentWinners.length}
                     </div>
                     <div className="text-[11px] sm:text-xs font-bold text-slate-400 uppercase mt-0.5">
@@ -358,33 +395,35 @@ export default function DisplayScreenView({
             {liveState.phase === 'countdown' && (
               <div className="w-full py-8 flex flex-col items-center justify-center">
                 {liveState.selectedPrize && (
-                  <div className="mb-6 inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-white shadow-sm border border-slate-200 font-bold text-sm sm:text-base text-slate-700 max-w-full">
+                  <div className="mb-8 inline-flex items-center gap-3 px-6 py-2.5 rounded-full bg-white/10 border border-white/20 font-bold text-sm sm:text-lg text-white max-w-full shadow-lg">
                     {liveState.selectedPrize.imageUrl ? (
                       <img
                         src={liveState.selectedPrize.imageUrl}
                         alt={liveState.selectedPrize.name}
-                        className="w-8 h-8 rounded-lg object-cover shrink-0 border border-slate-100"
+                        className="w-9 h-9 rounded-lg object-cover shrink-0 bg-white p-0.5"
                       />
                     ) : (
-                      <Gift
-                        className="w-5 h-5 shrink-0"
-                        style={{ color: activeCustomization.primaryColor }}
-                      />
+                      <Gift className="w-5 h-5 shrink-0 text-amber-300" />
                     )}
-                    <span className="shrink-0">Sorteando:</span>
-                    <span className="text-slate-900 font-black break-words min-w-0">
+                    <span className="text-slate-300 shrink-0">Sorteando:</span>
+                    <span className="text-amber-300 font-black break-words min-w-0">
                       {liveState.selectedPrize.name}
                     </span>
                   </div>
                 )}
                 <motion.div
                   key={liveState.countdown}
-                  initial={{ opacity: 0, scale: 0.3 }}
+                  initial={{ opacity: 0, scale: 0.35 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  className="text-[clamp(8rem,26vw,15rem)] leading-none font-black tabular-nums select-none"
-                  style={{ color: activeCustomization.primaryColor }}
+                  transition={{ type: 'spring', stiffness: 260, damping: 18 }}
+                  className="w-56 h-56 sm:w-72 sm:h-72 rounded-full flex items-center justify-center border-4 border-amber-300/60 shadow-[0_0_90px_rgba(255,215,0,0.35)]"
+                  style={{
+                    background: `radial-gradient(circle, ${primary}88 0%, rgba(15,23,42,0.85) 75%)`,
+                  }}
                 >
-                  {liveState.countdown}
+                  <span className="text-[clamp(6.5rem,18vw,11rem)] leading-none font-black tabular-nums text-white drop-shadow-[0_6px_25px_rgba(0,0,0,0.6)]">
+                    {liveState.countdown}
+                  </span>
                 </motion.div>
               </div>
             )}
@@ -395,41 +434,38 @@ export default function DisplayScreenView({
               liveState.phase === 'manual-decision' ||
               liveState.phase === 'winner') && (
               <div className="w-full flex flex-col items-center">
-                {/* Prize Pill */}
-                <div className="mb-5 inline-flex items-center gap-2.5 px-5 sm:px-7 py-2.5 rounded-full bg-white shadow-md border border-slate-100 font-bold text-sm sm:text-lg text-slate-700 max-w-full">
+                {/* Prize Showcase Pill */}
+                <div className="mb-5 inline-flex items-center gap-3 px-5 sm:px-7 py-2.5 rounded-full bg-white/10 border border-white/20 shadow-xl font-bold text-sm sm:text-lg text-white max-w-full">
                   {activePrizeImage ? (
                     <img
                       src={activePrizeImage}
                       alt="Premio"
-                      className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg object-cover shrink-0 border border-slate-100"
+                      className="w-9 h-9 rounded-lg object-cover shrink-0 bg-white p-0.5"
                     />
                   ) : (
-                    <Gift
-                      className="w-5 h-5 shrink-0"
-                      style={{ color: activeCustomization.primaryColor }}
-                    />
+                    <Gift className="w-5 h-5 shrink-0 text-amber-300" />
                   )}
-                  <span className="shrink-0">Premio:</span>
-                  <span className="text-slate-900 font-black break-words min-w-0">
+                  <span className="text-slate-300 shrink-0">Premio:</span>
+                  <span className="text-amber-300 font-black break-words min-w-0">
                     {liveState.phase === 'winner' && liveState.latestWinner
                       ? liveState.latestWinner.prizeName
                       : liveState.selectedPrize?.name || 'Premio'}
                   </span>
                 </div>
 
-                {/* Phase Visual Badge */}
+                {/* Phase Visual Emblem */}
                 {liveState.phase === 'raffling' && (
-                  <Loader2
-                    className="w-14 h-14 sm:w-16 sm:h-16 mx-auto mb-5 animate-spin opacity-75"
-                    style={{ color: activeCustomization.primaryColor }}
-                  />
+                  <div className="mb-5 inline-flex items-center gap-2.5 px-5 py-2 rounded-full bg-white/10 border border-amber-300/40 text-amber-200 text-xs sm:text-sm font-black uppercase tracking-widest">
+                    <Loader2 className="w-4 h-4 animate-spin text-amber-300" />
+                    <span>Girando Ruleta en Vivo...</span>
+                  </div>
                 )}
 
                 {liveState.phase === 'al-agua' && (
                   <motion.div
                     initial={{ scale: 0 }}
                     animate={{ scale: 1 }}
-                    className="w-20 h-20 sm:w-24 sm:h-24 mx-auto mb-5 rounded-full bg-red-100 text-red-600 flex items-center justify-center shadow-xl"
+                    className="w-20 h-20 sm:w-24 sm:h-24 mx-auto mb-5 rounded-full bg-red-500/20 border-2 border-red-400 text-red-300 flex items-center justify-center shadow-xl"
                   >
                     <Frown className="w-10 h-10 sm:w-12 sm:h-12" />
                   </motion.div>
@@ -439,8 +475,8 @@ export default function DisplayScreenView({
                   <motion.div
                     initial={{ scale: 0 }}
                     animate={{ scale: 1 }}
-                    className="w-20 h-20 sm:w-24 sm:h-24 mx-auto mb-5 rounded-full text-white flex items-center justify-center shadow-xl"
-                    style={{ backgroundColor: activeCustomization.primaryColor }}
+                    className="w-20 h-20 sm:w-24 sm:h-24 mx-auto mb-5 rounded-full text-white flex items-center justify-center shadow-xl border-2 border-white/30"
+                    style={{ backgroundColor: primary }}
                   >
                     <Users className="w-10 h-10 sm:w-12 sm:h-12" />
                   </motion.div>
@@ -448,20 +484,22 @@ export default function DisplayScreenView({
 
                 {liveState.phase === 'winner' && (
                   <motion.div
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    className="mx-auto mb-5 flex items-center justify-center gap-4"
+                    initial={{ scale: 0.4, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ type: 'spring', stiffness: 220, damping: 14 }}
+                    className="mx-auto mb-6 flex items-center justify-center gap-5 relative"
                   >
-                    <div
-                      className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl text-white flex items-center justify-center shadow-2xl shrink-0"
-                      style={{
-                        background: `linear-gradient(135deg, ${activeCustomization.primaryColor}, ${activeCustomization.secondaryColor})`,
-                      }}
-                    >
-                      <Trophy className="w-10 h-10 sm:w-12 sm:h-12" />
+                    {/* Radiant Golden Trophy Pedestal */}
+                    <div className="relative">
+                      <div className="absolute -inset-3 rounded-full bg-amber-400/35 blur-xl animate-pulse" />
+                      <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-600 text-slate-950 flex items-center justify-center shadow-[0_0_50px_rgba(255,215,0,0.6)] border-2 border-yellow-200">
+                        <Crown className="w-6 h-6 text-amber-900 absolute -top-3.5 fill-amber-300 drop-shadow" />
+                        <Trophy className="w-12 h-12 sm:w-14 sm:h-14" />
+                      </div>
                     </div>
+
                     {activePrizeImage && (
-                      <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-white p-1.5 border border-slate-200 shadow-xl flex items-center justify-center overflow-hidden shrink-0">
+                      <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-3xl bg-white p-2 border-2 border-amber-300 shadow-[0_0_40px_rgba(255,215,0,0.4)] flex items-center justify-center overflow-hidden shrink-0">
                         <img
                           src={activePrizeImage}
                           alt="Premio ganado"
@@ -472,26 +510,37 @@ export default function DisplayScreenView({
                   </motion.div>
                 )}
 
-                {/* Main Full-Width Candidate / Winner Card */}
-                <div className="w-full bg-white p-7 sm:p-12 lg:p-16 rounded-[2rem] shadow-2xl border border-slate-100 relative overflow-hidden">
+                {/* Main Full-Width Broadcast Card */}
+                <div
+                  className={`w-full p-7 sm:p-12 lg:p-16 rounded-[2.25rem] relative overflow-hidden transition-all ${
+                    isWinnerPhase
+                      ? 'bg-gradient-to-b from-slate-900/95 via-slate-900/90 to-slate-950/95 border-2 border-amber-300/80 shadow-[0_0_80px_rgba(255,215,0,0.32)]'
+                      : 'bg-slate-900/85 border border-white/15 shadow-2xl'
+                  }`}
+                >
                   <div
                     className="absolute top-0 left-0 w-full h-3"
                     style={{
-                      background: `linear-gradient(90deg, ${activeCustomization.primaryColor}, ${activeCustomization.secondaryColor})`,
+                      background: isWinnerPhase
+                        ? `linear-gradient(90deg, #FFD700, ${primary}, #FFE066, ${secondary}, #FFD700)`
+                        : `linear-gradient(90deg, ${primary}, ${secondary})`,
                     }}
                   />
 
                   {liveState.phase === 'winner' && (
-                    <div
-                      className="inline-block px-5 py-1.5 rounded-full text-xs sm:text-sm font-black uppercase tracking-widest text-white mb-5 shadow-sm"
-                      style={{ backgroundColor: activeCustomization.primaryColor }}
+                    <motion.div
+                      initial={{ scale: 0.8, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      className="inline-flex items-center gap-2 px-6 py-2 rounded-full text-xs sm:text-base font-black uppercase tracking-[0.2em] bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-300 text-slate-950 mb-6 shadow-[0_0_30px_rgba(255,215,0,0.5)]"
                     >
-                      ¡FELICIDADES AL GANADOR!
-                    </div>
+                      <Sparkles className="w-4 h-4 sm:w-5 sm:h-5" />
+                      <span>★ ¡FELICIDADES AL GANADOR! ★</span>
+                      <Sparkles className="w-4 h-4 sm:w-5 sm:h-5" />
+                    </motion.div>
                   )}
 
                   {liveState.phase === 'al-agua' && (
-                    <div className="inline-block px-5 py-1.5 rounded-full text-xs sm:text-sm font-black uppercase tracking-widest bg-red-100 text-red-600 mb-5">
+                    <div className="inline-block px-5 py-1.5 rounded-full text-xs sm:text-sm font-black uppercase tracking-widest bg-red-500/20 border border-red-400/40 text-red-300 mb-5">
                       ¡AL AGUA!
                     </div>
                   )}
@@ -504,7 +553,7 @@ export default function DisplayScreenView({
 
                     if (fields.length === 0) {
                       return (
-                        <div className="text-[clamp(2.25rem,6.5vw,5.25rem)] font-black text-slate-900 leading-[1.1] break-words">
+                        <div className="text-[clamp(2.4rem,6.8vw,5.5rem)] font-black text-white leading-[1.08] break-words drop-shadow-[0_4px_20px_rgba(0,0,0,0.5)]">
                           {liveState.phase === 'winner' && liveState.latestWinner
                             ? liveState.latestWinner.participantName
                             : liveState.activeParticipant?.primaryName || 'Participante'}
@@ -515,32 +564,38 @@ export default function DisplayScreenView({
                     return (
                       <div className="space-y-5">
                         {fields.map((field, idx) => (
-                          <motion.div
-                            key={`${field.label}-${liveState.activeParticipant?.id || idx}`}
-                            initial={{ opacity: 0, y: 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.08 }}
+                          <div
+                            key={`${field.label}-${idx}`}
                             className={`flex flex-col items-center w-full ${
                               liveState.phase === 'al-agua' ? 'opacity-40 grayscale' : ''
                             }`}
                           >
-                            <div className="text-xs sm:text-sm font-bold text-slate-400 uppercase tracking-widest mb-1">
+                            <div className="text-xs sm:text-sm font-bold text-amber-300/80 uppercase tracking-[0.2em] mb-1">
                               {idx === 0 ? 'Participante' : field.label}
                             </div>
                             <div
-                              className={`font-black break-words max-w-full leading-[1.12] ${
+                              className={`font-black break-words max-w-full leading-[1.1] ${
                                 idx === 0
-                                  ? 'text-[clamp(2.25rem,6.5vw,5.25rem)] text-slate-900'
-                                  : 'text-[clamp(1.35rem,3vw,2.5rem)] text-slate-600'
+                                  ? isWinnerPhase
+                                    ? 'text-[clamp(2.4rem,7vw,5.75rem)] text-white drop-shadow-[0_6px_28px_rgba(255,215,0,0.35)]'
+                                    : 'text-[clamp(2.25rem,6.5vw,5.25rem)] text-white'
+                                  : 'text-[clamp(1.35rem,3vw,2.4rem)] text-slate-200'
                               }`}
                             >
                               {field.value || '-'}
                             </div>
-                          </motion.div>
+                          </div>
                         ))}
                       </div>
                     );
                   })()}
+
+                  {isWinnerPhase && (
+                    <div
+                      className="mx-auto mt-7 h-1.5 w-40 rounded-full"
+                      style={{ background: `linear-gradient(90deg, transparent, #FFD700, ${primary}, #FFD700, transparent)` }}
+                    />
+                  )}
                 </div>
               </div>
             )}
@@ -557,34 +612,34 @@ export default function DisplayScreenView({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setShowWinnersDrawer(false)}
-              className="fixed inset-0 z-40 bg-slate-900/40"
+              className="fixed inset-0 z-40 bg-black/60"
             />
             <motion.aside
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'tween', duration: 0.22 }}
-              className="fixed top-0 right-0 bottom-0 z-50 w-full max-w-sm bg-white shadow-2xl border-l border-slate-200 flex flex-col"
+              className="fixed top-0 right-0 bottom-0 z-50 w-full max-w-sm bg-slate-950 text-white shadow-2xl border-l border-white/15 flex flex-col"
             >
-              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+              <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div
                     className="w-9 h-9 rounded-xl flex items-center justify-center text-white shrink-0"
-                    style={{ backgroundColor: activeCustomization.primaryColor }}
+                    style={{ backgroundColor: primary }}
                   >
                     <Trophy className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <h3 className="text-base font-black text-slate-900 truncate">
+                    <h3 className="text-base font-black text-white truncate">
                       Ganadores ({recentWinners.length})
                     </h3>
-                    <p className="text-[11px] text-slate-500">Últimos premiados en vivo</p>
+                    <p className="text-[11px] text-slate-400">Últimos premiados en vivo</p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowWinnersDrawer(false)}
-                  className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer shrink-0"
+                  className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 transition-colors cursor-pointer shrink-0"
                   aria-label="Cerrar panel de ganadores"
                 >
                   <X className="w-4 h-4" />
@@ -600,28 +655,28 @@ export default function DisplayScreenView({
                   recentWinners.map((w, idx) => (
                     <div
                       key={`${w.seedUsed}-${idx}`}
-                      className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-3"
+                      className="p-3.5 rounded-2xl bg-white/6 border border-white/10 flex items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         {w.prizeImageUrl ? (
                           <img
                             src={w.prizeImageUrl}
                             alt={w.prizeName}
-                            className="w-10 h-10 rounded-xl object-cover border border-slate-200 bg-white shrink-0"
+                            className="w-10 h-10 rounded-xl object-cover border border-white/20 bg-white shrink-0"
                           />
                         ) : (
                           <span
                             className="w-8 h-8 rounded-full text-white text-xs font-black flex items-center justify-center shrink-0"
-                            style={{ backgroundColor: activeCustomization.primaryColor }}
+                            style={{ backgroundColor: primary }}
                           >
                             {recentWinners.length - idx}
                           </span>
                         )}
                         <div className="min-w-0">
-                          <p className="font-black text-slate-900 text-sm break-words leading-snug">
+                          <p className="font-black text-white text-sm break-words leading-snug">
                             {w.participantName}
                           </p>
-                          <div className="flex items-center gap-1 text-xs font-bold text-indigo-600 mt-0.5">
+                          <div className="flex items-center gap-1 text-xs font-bold text-amber-300 mt-0.5">
                             <Gift className="w-3.5 h-3.5 shrink-0" />
                             <span className="break-words">{w.prizeName}</span>
                           </div>
@@ -642,9 +697,9 @@ export default function DisplayScreenView({
         )}
       </AnimatePresence>
 
-      {/* Subtle Minimal Footer */}
-      <footer className="w-full py-2 px-4 text-center text-[11px] text-slate-400 border-t border-slate-200/50 bg-white/70 shrink-0">
-        Transmisión en Vivo · Sala <strong className="font-mono text-slate-600">{roomCode}</strong>
+      {/* Minimal Broadcast Footer */}
+      <footer className="w-full py-2 px-4 text-center text-[11px] text-slate-400 border-t border-white/10 bg-slate-950/60 shrink-0 z-10">
+        Transmisión en Vivo · Sala <strong className="font-mono text-slate-200">{roomCode}</strong>
       </footer>
     </div>
   );

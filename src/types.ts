@@ -14,6 +14,9 @@ export interface RaffleConfig {
   sensitiveColumns: string[];
   seed: string;
   winningAttempt: number;
+  allowOperatorEmission?: boolean;
+  sessionLogoUrl?: string | null;
+  sessionDescription?: string;
 }
 
 export interface Customization {

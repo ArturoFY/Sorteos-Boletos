@@ -1,9 +1,36 @@
 import React, { useRef, useState } from 'react';
 import { RaffleSession, Participant, Prize, WinnerRecord, RaffleConfig, Customization } from '../types';
 import type { Ticket, TicketConfig } from '../types/ticket';
-import { FolderOpen, Plus, Save, Trash2, Calendar, Users, Gift, Trophy, Play, Download, Upload, Copy } from 'lucide-react';
+import {
+  FolderOpen,
+  Plus,
+  Save,
+  Trash2,
+  Calendar,
+  Users,
+  Gift,
+  Trophy,
+  Play,
+  Download,
+  Upload,
+  Copy,
+  Edit3,
+  ImagePlus,
+  X,
+  Lock,
+  Unlock,
+  Loader2,
+} from 'lucide-react';
 import { useNotification } from '../context/NotificationContext';
 import ActionMenu from '../components/ActionMenu';
+import { compressPrizeImage } from '../utils/imageCompress';
+
+export interface NewSessionOptions {
+  name?: string;
+  description?: string;
+  logoUrl?: string | null;
+  allowOperatorEmission?: boolean;
+}
 
 interface SessionsViewProps {
   sessions: RaffleSession[];
@@ -18,7 +45,7 @@ interface SessionsViewProps {
     ticketConfig: TicketConfig;
   };
   onLoadSession: (session: RaffleSession) => void;
-  onNewSession: () => void;
+  onNewSession: (options?: NewSessionOptions) => void;
   onUpdateSession: (id: string, data: any) => void;
   onSaveNewSession: (session: RaffleSession) => void;
   onDeleteSession?: (id: string) => void;
@@ -37,15 +64,119 @@ export default function SessionsView({
   onSaveNewSession,
   onDeleteSession,
   activeSessionId,
-  customization,
-  onNextStep
 }: SessionsViewProps) {
-  const { success, warning, error, confirm } = useNotification();
+  const { success, error, confirm } = useNotification();
   const [newSessionName, setNewSessionName] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const importCampaignInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Modal state for Creating or Editing a session
+  const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
+  const [formName, setFormName] = useState('');
+  const [formDescription, setFormDescription] = useState('');
+  const [formLogoUrl, setFormLogoUrl] = useState<string | null>(null);
+  const [formAllowOperators, setFormAllowOperators] = useState<boolean>(true);
+  const [isCompressingLogo, setIsCompressingLogo] = useState(false);
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
+
   const activeSession = sessions.find(s => s.id === activeSessionId);
+
+  const openCreateModal = () => {
+    setModalMode('create');
+    setEditingSessionId(null);
+    setFormName(`Sorteo ${new Date().toLocaleDateString('es-PE')}`);
+    setFormDescription('');
+    setFormLogoUrl(null);
+    // Default OFF when creating a second session so existing sellers don't accidentally jump to it!
+    setFormAllowOperators(sessions.length === 0);
+  };
+
+  const openEditModal = (session: RaffleSession) => {
+    setModalMode('edit');
+    setEditingSessionId(session.id);
+    setFormName(session.name || '');
+    setFormDescription(session.config?.sessionDescription || '');
+    setFormLogoUrl(session.config?.sessionLogoUrl || null);
+    setFormAllowOperators(session.config?.allowOperatorEmission !== false);
+  };
+
+  const closeModal = () => {
+    setModalMode(null);
+    setEditingSessionId(null);
+  };
+
+  const handleSelectSessionLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setIsCompressingLogo(true);
+    try {
+      const compressed = await compressPrizeImage(file);
+      setFormLogoUrl(compressed);
+    } catch (err: any) {
+      error(err?.message || 'No se pudo procesar el logo de la sesión.');
+    } finally {
+      setIsCompressingLogo(false);
+    }
+  };
+
+  const handleSubmitModal = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedName = formName.trim();
+    if (!trimmedName) {
+      error('Ingresa un nombre para el sorteo.');
+      return;
+    }
+
+    if (modalMode === 'create') {
+      onNewSession({
+        name: trimmedName,
+        description: formDescription.trim(),
+        logoUrl: formLogoUrl,
+        allowOperatorEmission: formAllowOperators,
+      });
+      closeModal();
+      success(
+        formAllowOperators
+          ? `Sorteo "${trimmedName}" creado (vendedores habilitados).`
+          : `Sorteo "${trimmedName}" creado solo para administrador (vendedores bloqueados).`
+      );
+      return;
+    }
+
+    if (modalMode === 'edit' && editingSessionId) {
+      const target = sessions.find(s => s.id === editingSessionId);
+      if (!target) return;
+      const updatedConfig: RaffleConfig = {
+        ...target.config,
+        allowOperatorEmission: formAllowOperators,
+        sessionLogoUrl: formLogoUrl,
+        sessionDescription: formDescription.trim(),
+      };
+      onUpdateSession(editingSessionId, {
+        name: trimmedName,
+        config: updatedConfig,
+      });
+      closeModal();
+      success(`Sorteo "${trimmedName}" actualizado.`);
+    }
+  };
+
+  const handleQuickToggleOperators = (session: RaffleSession) => {
+    const currentlyAllowed = session.config?.allowOperatorEmission !== false;
+    const nextAllowed = !currentlyAllowed;
+    const updatedConfig: RaffleConfig = {
+      ...session.config,
+      allowOperatorEmission: nextAllowed,
+    };
+    onUpdateSession(session.id, { config: updatedConfig });
+    success(
+      nextAllowed
+        ? `Emisión por vendedores ACTIVADA en "${session.name}".`
+        : `Emisión por vendedores CERRADA en "${session.name}". Los vendedores no podrán emitir aquí.`
+    );
+  };
 
   const handleExportCampaignJson = () => {
     const payload = {
@@ -152,20 +283,6 @@ export default function SessionsView({
     });
   };
 
-  const handleNewSessionClick = () => {
-    confirm({
-      title: '¿Iniciar nuevo sorteo?',
-      message: 'Se limpiarán los participantes, premios y ganadores no guardados en la sesión actual para empezar uno nuevo.',
-      confirmText: 'Iniciar Nuevo Sorteo',
-      cancelText: 'Cancelar',
-      variant: 'primary',
-      onConfirm: () => {
-        onNewSession();
-        success('Nuevo sorteo iniciado.');
-      }
-    });
-  };
-
   const handleLoadSessionClick = (session: RaffleSession) => {
     confirm({
       title: `¿Cargar "${session.name}"?`,
@@ -206,12 +323,12 @@ export default function SessionsView({
   ];
 
   return (
-    <div className="w-full space-y-6 pb-6">
+    <div className="w-full space-y-6 pb-6 min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-xl sm:text-3xl font-extrabold text-[var(--text-main)]">Mis Sorteos</h1>
-          <p className="text-xs sm:text-sm text-[#7C6E65] mt-0.5">
-            Administra tus campañas, cambia de evento o crea un nuevo sorteo.
+          <p className="text-xs sm:text-sm text-[#7C6E65] mt-0.5 break-words">
+            Edita el nombre, logo y controla en qué sorteos pueden emitir boletos tus vendedores.
           </p>
         </div>
 
@@ -246,7 +363,7 @@ export default function SessionsView({
 
           <button
             type="button"
-            onClick={handleNewSessionClick}
+            onClick={openCreateModal}
             className="clay-btn-primary min-h-10 flex items-center gap-1.5 px-4 py-2 text-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
@@ -265,13 +382,13 @@ export default function SessionsView({
         <div className="clay-card p-5 sm:p-6 flex flex-col sm:flex-row items-stretch sm:items-end gap-3.5">
           <div className="flex-1">
             <label className="block text-xs font-bold text-[#6B5D54] uppercase tracking-wider mb-1.5">
-              Nombre del Sorteo
+              Nombre de la Copia del Sorteo
             </label>
             <input
               type="text"
               value={newSessionName}
               onChange={(e) => setNewSessionName(e.target.value)}
-              placeholder="Ej. Gran Sorteo Aniversario Vida C Plus"
+              placeholder="Ej. Gran Sorteo Aniversario"
               className="clay-input w-full px-4 py-2.5 text-sm"
               autoFocus
               onKeyDown={(e) => {
@@ -304,17 +421,21 @@ export default function SessionsView({
           </div>
           <h3 className="text-lg font-extrabold text-[var(--text-main)] mb-1">No tienes sorteos guardados</h3>
           <p className="text-[#7C6E65] text-sm max-w-sm mx-auto">
-            Puedes cargar participantes y premios, y luego presionar "Guardar" para tenerlos aquí disponibles en cualquier momento.
+            Crea un nuevo sorteo para comenzar a emitir boletos y realizar transmisiones en vivo.
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
           {sessions.map((session) => {
             const isActive = activeSessionId === session.id;
+            const sellersAllowed = session.config?.allowOperatorEmission !== false;
+            const sessionLogo = session.config?.sessionLogoUrl;
+            const sessionDesc = session.config?.sessionDescription;
+
             return (
               <div
                 key={session.id}
-                className="clay-card p-5 flex flex-col justify-between"
+                className="clay-card p-5 flex flex-col justify-between min-w-0"
                 style={
                   isActive
                     ? {
@@ -325,42 +446,97 @@ export default function SessionsView({
                 }
               >
                 <div>
-                  <div className="flex items-start justify-between mb-4 gap-2">
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-extrabold text-[var(--text-main)] text-base sm:text-lg leading-tight truncate" title={session.name}>
-                        {session.name}
-                      </h3>
-                      {isActive && (
-                        <span className="clay-badge-primary inline-block mt-1.5 text-[11px] px-2.5 py-0.5">
-                          Sorteo Activo
-                        </span>
-                      )}
+                  <div className="flex items-start justify-between mb-3 gap-2">
+                    <div className="flex items-start gap-2.5 flex-1 min-w-0">
+                      {sessionLogo ? (
+                        <img
+                          src={sessionLogo}
+                          alt={session.name}
+                          className="w-11 h-11 rounded-xl object-contain border border-[#F0E6DF] bg-[#FAF6F3] p-1 shrink-0"
+                        />
+                      ) : null}
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-extrabold text-[var(--text-main)] text-base sm:text-lg leading-tight break-words" title={session.name}>
+                          {session.name}
+                        </h3>
+                        {sessionDesc && (
+                          <p className="text-xs text-[#7C6E65] mt-0.5 line-clamp-2 break-words">
+                            {sessionDesc}
+                          </p>
+                        )}
+                      </div>
                     </div>
+
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(session)}
+                        className="p-2 text-[#7C6E65] hover:text-[var(--text-main)] rounded-full hover:bg-[#FAF6F3] cursor-pointer"
+                        title="Editar nombre, logo o permisos de vendedores"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(session.id, session.name)}
+                        className="p-2 text-[#A6978D] hover:text-rose-600 rounded-full hover:bg-rose-50 cursor-pointer"
+                        title="Eliminar sorteo"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Status Badges */}
+                  <div className="flex flex-wrap items-center gap-1.5 mb-4">
+                    {isActive && (
+                      <span className="clay-badge-primary text-[11px] px-2.5 py-0.5">
+                        Sorteo Activo
+                      </span>
+                    )}
                     <button
                       type="button"
-                      onClick={() => handleDelete(session.id, session.name)}
-                      className="p-2 text-[#A6978D] hover:text-rose-600 rounded-full hover:bg-rose-50 cursor-pointer shrink-0"
-                      title="Eliminar sorteo"
+                      onClick={() => handleQuickToggleOperators(session)}
+                      className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full border cursor-pointer transition-colors ${
+                        sellersAllowed
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                          : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                      }`}
+                      title={
+                        sellersAllowed
+                          ? 'Clic para cerrar emisión de vendedores en este sorteo'
+                          : 'Clic para permitir emisión de vendedores en este sorteo'
+                      }
                     >
-                      <Trash2 className="w-4 h-4" />
+                      {sellersAllowed ? (
+                        <>
+                          <Unlock className="w-3 h-3" />
+                          <span>Vendedores: Activos</span>
+                        </>
+                      ) : (
+                        <>
+                          <Lock className="w-3 h-3" />
+                          <span>Solo Admin</span>
+                        </>
+                      )}
                     </button>
                   </div>
 
                   <div className="space-y-2 mb-5 text-xs sm:text-sm text-[#7C6E65]">
                     <div className="flex items-center gap-2">
-                      <Calendar className="w-4 h-4 text-[#A6978D]" />
-                      <span>{new Date(session.createdAt).toLocaleDateString()}</span>
+                      <Calendar className="w-4 h-4 text-[#A6978D] shrink-0" />
+                      <span>{new Date(session.createdAt).toLocaleDateString('es-PE')}</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Users className="w-4 h-4 text-[#A6978D]" />
+                      <Users className="w-4 h-4 text-[#A6978D] shrink-0" />
                       <span className="font-bold text-[var(--text-main)]">{session.participants.length}</span> participantes
                     </div>
                     <div className="flex items-center gap-2">
-                      <Gift className="w-4 h-4 text-[#A6978D]" />
+                      <Gift className="w-4 h-4 text-[#A6978D] shrink-0" />
                       <span className="font-bold text-[var(--text-main)]">{session.prizes.length}</span> premios
                     </div>
                     <div className="flex items-center gap-2">
-                      <Trophy className="w-4 h-4 text-[#A6978D]" />
+                      <Trophy className="w-4 h-4 text-[#A6978D] shrink-0" />
                       <span className="font-bold text-[var(--text-main)]">{session.winners.length}</span> ganadores
                     </div>
                   </div>
@@ -372,11 +548,152 @@ export default function SessionsView({
                   className="clay-btn-primary w-full flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm cursor-pointer"
                 >
                   <Play className="w-4 h-4" />
-                  <span>Cargar Sorteo</span>
+                  <span>{isActive ? 'Ir al Sorteo' : 'Cargar Sorteo'}</span>
                 </button>
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Create / Edit Session Modal */}
+      {modalMode && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-[#F0E6DF] my-auto">
+            <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-[#F0E6DF]">
+              <div>
+                <h3 className="text-lg font-extrabold text-[var(--text-main)]">
+                  {modalMode === 'create' ? 'Crear Nuevo Sorteo' : 'Editar Sorteo / Sesión'}
+                </h3>
+                <p className="text-xs text-[#7C6E65]">
+                  Personaliza el nombre, logo propio y el acceso de los vendedores.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeModal}
+                className="p-2 rounded-xl hover:bg-[#FAF6F3] text-[#7C6E65] cursor-pointer"
+                aria-label="Cerrar"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitModal} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-[#6B5D54] uppercase tracking-wider mb-1.5">
+                  Nombre del Sorteo *
+                </label>
+                <input
+                  type="text"
+                  value={formName}
+                  onChange={(e) => setFormName(e.target.value)}
+                  placeholder="Ej. Sorteo Público Transmisión en Vivo"
+                  className="clay-input w-full px-4 py-2.5 text-sm font-semibold"
+                  autoFocus
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#6B5D54] uppercase tracking-wider mb-1.5">
+                  Descripción / Subtítulo (Opcional)
+                </label>
+                <input
+                  type="text"
+                  value={formDescription}
+                  onChange={(e) => setFormDescription(e.target.value)}
+                  placeholder="Ej. Bloque especial para seguidores en vivo"
+                  className="clay-input w-full px-4 py-2.5 text-sm"
+                />
+              </div>
+
+              {/* Per-session custom logo */}
+              <div>
+                <label className="block text-xs font-bold text-[#6B5D54] uppercase tracking-wider mb-1.5">
+                  Logo Propio de este Sorteo (Opcional, máx. 2 MB)
+                </label>
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleSelectSessionLogo}
+                  className="hidden"
+                />
+                <div className="flex items-center gap-3">
+                  {formLogoUrl ? (
+                    <div className="relative w-16 h-16 rounded-2xl border border-[#F0E6DF] bg-[#FAF6F3] p-1.5 flex items-center justify-center shrink-0">
+                      <img src={formLogoUrl} alt="Logo sorteo" className="max-w-full max-h-full object-contain rounded-lg" />
+                      <button
+                        type="button"
+                        onClick={() => setFormLogoUrl(null)}
+                        className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-900 text-white flex items-center justify-center cursor-pointer hover:bg-rose-600"
+                        title="Quitar logo propio"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ) : null}
+
+                  <button
+                    type="button"
+                    onClick={() => logoInputRef.current?.click()}
+                    disabled={isCompressingLogo}
+                    className="clay-btn-neutral px-4 py-2.5 text-xs font-bold flex items-center gap-2 cursor-pointer"
+                  >
+                    {isCompressingLogo ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <ImagePlus className="w-4 h-4" />
+                    )}
+                    <span>{formLogoUrl ? 'Cambiar logo' : 'Subir logo para este sorteo'}</span>
+                  </button>
+                </div>
+                <p className="text-[11px] text-[#7C6E65] mt-1">
+                  Si lo dejas vacío, se usará el logo general configurado en Configuración.
+                </p>
+              </div>
+
+              {/* Seller / Operator Emission Control */}
+              <div className="p-3.5 rounded-2xl border border-[#F0E6DF] bg-[#FAF6F3]">
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formAllowOperators}
+                    onChange={(e) => setFormAllowOperators(e.target.checked)}
+                    className="mt-1 w-4 h-4 rounded accent-[var(--color-primary)] cursor-pointer shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <span className="block text-sm font-bold text-[var(--text-main)]">
+                      Permitir que los vendedores emitan boletos aquí
+                    </span>
+                    <span className="block text-xs text-[#7C6E65] mt-0.5">
+                      {formAllowOperators
+                        ? 'Los vendedores verán este sorteo y podrán generar boletos en su rango.'
+                        : 'Solo Administrador: tus vendedores NO se moverán a este sorteo ni emitirán boletos aquí (ideal para sorteos en vivo de la transmisión).'}
+                    </span>
+                  </div>
+                </label>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  className="clay-btn-neutral px-4 py-2.5 text-xs sm:text-sm cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isCompressingLogo || !formName.trim()}
+                  className="clay-btn-primary px-5 py-2.5 text-xs sm:text-sm cursor-pointer disabled:opacity-50"
+                >
+                  {modalMode === 'create' ? 'Crear Sorteo' : 'Guardar Cambios'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

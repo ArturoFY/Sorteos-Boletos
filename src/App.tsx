@@ -511,6 +511,12 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
     return sessions.find((s) => s.id === activeSessionId);
   }, [sessions, activeSessionId]);
 
+  const effectiveCustomization = useMemo<Customization>(() => {
+    const sessionLogo = config.sessionLogoUrl || activeSession?.config?.sessionLogoUrl;
+    if (!sessionLogo) return customization;
+    return { ...customization, logoUrl: sessionLogo };
+  }, [customization, config.sessionLogoUrl, activeSession?.config?.sessionLogoUrl]);
+
   // Initialize ScreenSyncHost for admins
   useEffect(() => {
     if (!isAuthenticated || viewerRoomCode || userRole === 'operator') return;
@@ -562,6 +568,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
             name: firstAvailablePrize.name,
             remaining: firstAvailablePrize.remaining,
             total: firstAvailablePrize.total,
+            imageUrl: firstAvailablePrize.imageUrl ?? null,
           }
         : null,
       totalRemainingPrizes,
@@ -575,10 +582,12 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
         .map((w) => ({
           participantName: getParticipantName(w.participant),
           prizeName: w.prize.name,
+          prizeImageUrl:
+            w.prize.imageUrl ?? prizes.find((p) => p.id === w.prize.id)?.imageUrl ?? null,
           date: w.date,
           seedUsed: w.seedUsed,
         })),
-      customization,
+      customization: effectiveCustomization,
       updatedAt: Date.now(),
     });
   }, [
@@ -591,7 +600,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
     winners,
     participants.length,
     config.winningAttempt,
-    customization,
+    effectiveCustomization,
   ]);
 
   const handleLiveScreenUpdate = useCallback(
@@ -667,17 +676,28 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
     setCurrentTab('tickets');
   };
 
-  const handleNewSession = async () => {
+  const handleNewSession = async (options?: {
+    name?: string;
+    description?: string;
+    logoUrl?: string | null;
+    allowOperatorEmission?: boolean;
+  }) => {
+    const baseConfig = createDefaultRaffleConfig();
     const newSession: RaffleSession = {
       id: `session-${Date.now()}`,
-      name: `Sorteo ${new Date().toLocaleDateString('es-PE')}`,
+      name: options?.name?.trim() || `Sorteo ${new Date().toLocaleDateString('es-PE')}`,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       participants: [],
       columns: ['N° Boleto', 'Nombre', 'Teléfono', 'Estado', 'Fecha', 'Código'],
       prizes: [],
       winners: [],
-      config: createDefaultRaffleConfig(),
+      config: {
+        ...baseConfig,
+        allowOperatorEmission: options?.allowOperatorEmission !== false,
+        sessionLogoUrl: options?.logoUrl ?? null,
+        sessionDescription: options?.description || '',
+      },
       tickets: [],
       ticketConfig: {
         ...DEFAULT_TICKET_CONFIG,
@@ -690,7 +710,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
       await saveActiveSessionIdApi(saved.id);
       setSessions((prev) => [saved, ...prev]);
       applySessionToState(saved);
-      setCurrentTab('tickets');
+      setCurrentTab(options?.allowOperatorEmission === false ? 'participants' : 'tickets');
     } catch (err) {
       console.error('Error creating new session:', err);
       error('No se pudo crear la nueva sesión en el servidor.');
@@ -701,6 +721,10 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
     try {
       const updated = await updateSessionApi(id, data);
       setSessions((prev) => prev.map((s) => (s.id === id ? updated : s)));
+      if (id === activeSessionId && updated.config) {
+        skipNextSessionSyncRef.current = true;
+        setConfig(updated.config);
+      }
     } catch (err) {
       console.error('Error updating session:', err);
       error('No se pudo actualizar la sesión en el servidor.');
@@ -993,7 +1017,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
                 ticketConfig={ticketConfig}
                 setTicketConfig={setTicketConfig}
                 prizes={prizes}
-                customization={customization}
+                customization={effectiveCustomization}
                 onSyncTicketsToParticipants={handleSyncTicketsToParticipants}
                 onUpdateTicketParticipantStatus={handleUpdateTicketParticipantStatus}
                 onDeleteTicketParticipant={handleDeleteTicketParticipant}
@@ -1010,7 +1034,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
                 setColumns={setColumns}
                 config={config}
                 setConfig={setConfig}
-                customization={customization}
+                customization={effectiveCustomization}
                 onNextStep={() => setCurrentTab('prizes')}
               />
             )}
@@ -1020,7 +1044,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
                 prizes={prizes}
                 setPrizes={setPrizes}
                 winners={winners}
-                customization={customization}
+                customization={effectiveCustomization}
                 onNextStep={() => setCurrentTab('raffle')}
               />
             )}
@@ -1032,7 +1056,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
                 setWinners={setWinners}
                 prizes={prizes}
                 config={config}
-                customization={customization}
+                customization={effectiveCustomization}
                 sessionName={activeSession?.name}
                 setRawParticipants={setRawParticipants}
                 onGoToHistory={() => setCurrentTab('history')}
@@ -1047,7 +1071,7 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
                 winners={winners}
                 setWinners={setWinners}
                 config={config}
-                customization={customization}
+                customization={effectiveCustomization}
                 rawParticipants={rawParticipants}
                 columns={columns}
                 setRawParticipants={setRawParticipants}

@@ -82,7 +82,7 @@ export default function RaffleView({
   onOpenShareScreen,
   viewerCount = 0
 }: RaffleViewProps) {
-  const { success, warning } = useNotification();
+  const { success, info, warning } = useNotification();
 
   // Active pool of participants not yet awarded
   const availablePool = React.useMemo(() => {
@@ -100,7 +100,6 @@ export default function RaffleView({
   const [attemptCount, setAttemptCount] = useState(1);
   const [selectedPrizeId, setSelectedPrizeId] = useState<string>('');
   const [latestWinnerRecord, setLatestWinnerRecord] = useState<WinnerRecord | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
   
   const intervalRef = useRef<number | null>(null);
   const countdownIntervalRef = useRef<number | null>(null);
@@ -415,8 +414,7 @@ export default function RaffleView({
       const current = prizeStockList.find(p => p.id === selectedPrizeId);
       if (!current || current.remaining <= 0) {
         setSelectedPrizeId(nextAvailable.id);
-        setFeedback(`Premio completado. Siguiente premio seleccionado: ${nextAvailable.name}`);
-        setTimeout(() => setFeedback(null), 4000);
+        info(`Premio completado. Siguiente premio seleccionado: ${nextAvailable.name}`);
       }
     }
   };
@@ -430,17 +428,14 @@ export default function RaffleView({
 
     if (deleteFromParticipants && setRawParticipants && participantId) {
       setRawParticipants(prev => prev.filter(p => p._id !== participantId));
-      setFeedback('Ganador anulado y participante descalificado del padrón.');
       success('Ganador anulado y participante descalificado del sorteo.');
     } else {
-      setFeedback('Ganador quitado. El participante ha vuelto a la bolsa de disponibles.');
       success('Ganador quitado. El participante vuelve a estar disponible.');
     }
 
     setLatestWinnerRecord(null);
     setPhase('idle');
     setAttemptCount(1);
-    setTimeout(() => setFeedback(null), 4000);
   };
 
   const handleRemoveExistingWinner = (winner: WinnerRecord, deleteFromParticipants = false) => {
@@ -449,17 +444,14 @@ export default function RaffleView({
 
     if (deleteFromParticipants && setRawParticipants && participantId) {
       setRawParticipants(prev => prev.filter(p => p._id !== participantId));
-      setFeedback(`Ganador retirado y descalificado: ${winner.prize.name}`);
       success(`Ganador descalificado: ${winner.prize.name}`);
     } else {
-      setFeedback(`Ganador devuelto a la bolsa: ${winner.prize.name}`);
       success(`Ganador devuelto a la bolsa: ${winner.prize.name}`);
     }
 
     if (latestWinnerRecord?.participant?._id === participantId) {
       setLatestWinnerRecord(null);
     }
-    setTimeout(() => setFeedback(null), 4000);
   };
 
   useEffect(() => {
@@ -522,14 +514,6 @@ export default function RaffleView({
 
   return (
     <div className="w-full flex flex-col items-center justify-center relative animate-in fade-in duration-500">
-      {/* Toast Notification */}
-      {feedback && (
-        <div className="fixed top-20 right-6 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl text-xs font-medium flex items-center gap-2 animate-in slide-in-from-top-2">
-          <Sparkles className="w-4 h-4 text-emerald-400" />
-          <span>{feedback}</span>
-        </div>
-      )}
-
       {/* Top Action Bar inside RaffleView */}
       <div className="w-full flex items-center justify-end gap-2 mb-4">
         {onOpenShareScreen && (

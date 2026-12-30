@@ -274,7 +274,7 @@ function rowToSession(row: RaffleSessionRow, authUser?: AuthUserContext) {
     columns,
     prizes: safeParseJson(row.prizes_json, []),
     winners: safeParseJson(row.winners_json, []),
-    config: safeParseJson(row.config_json, {
+    config: safeParseJson<Record<string, any>>(row.config_json, {
       selectedColumns: [],
       sensitiveColumns: [],
       seed: '',
@@ -515,8 +515,20 @@ export function createApiRouter(): Router {
       .prepare('SELECT * FROM raffle_sessions WHERE tenant_id = ? ORDER BY updated_at DESC')
       .all(tenantId) as unknown as RaffleSessionRow[];
 
-    const sessions = rows.map((row) => rowToSession(row, req.authUser));
-    const activeSessionId = getTenantSetting<string | null>(tenantId, 'active_session_id', null);
+    const allSessions = rows.map((row) => rowToSession(row, req.authUser));
+    let activeSessionId = getTenantSetting<string | null>(tenantId, 'active_session_id', null);
+    let sessions = allSessions;
+
+    // Operators (sellers) only see and stay in sessions where allowOperatorEmission !== false
+    if (req.authUser?.role === 'operator') {
+      const openSessions = allSessions.filter((s) => s.config?.allowOperatorEmission !== false);
+      sessions = openSessions;
+      const activeIsOpen = openSessions.some((s) => s.id === activeSessionId);
+      if (!activeIsOpen) {
+        activeSessionId = openSessions[0]?.id ?? null;
+      }
+    }
+
     const customization = getTenantSetting(tenantId, 'customization', null);
 
     res.json({
@@ -786,6 +798,15 @@ export function createApiRouter(): Router {
         return;
       }
 
+      const sessionCfg = safeParseJson<Record<string, any>>(session.config_json, {});
+      if (req.authUser?.role === 'operator' && sessionCfg.allowOperatorEmission === false) {
+        db.exec('ROLLBACK');
+        res.status(403).json({
+          error: 'La emisión de boletos por vendedores está cerrada en esta sesión por el administrador.',
+        });
+        return;
+      }
+
       const ticketConfig = safeParseJson<Record<string, any>>(session.ticket_config_json, {});
       const padding = Number(ticketConfig.numberPadding) || 4;
       const prefix = typeof ticketConfig.numberPrefix === 'string' ? ticketConfig.numberPrefix : '№ ';
@@ -944,6 +965,15 @@ export function createApiRouter(): Router {
       if (!session) {
         db.exec('ROLLBACK');
         res.status(404).json({ error: 'Sesión no encontrada.' });
+        return;
+      }
+
+      const sessionCfg = safeParseJson<Record<string, any>>(session.config_json, {});
+      if (req.authUser?.role === 'operator' && sessionCfg.allowOperatorEmission === false) {
+        db.exec('ROLLBACK');
+        res.status(403).json({
+          error: 'La emisión de boletos por vendedores está cerrada en esta sesión por el administrador.',
+        });
         return;
       }
 

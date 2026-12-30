@@ -68,7 +68,12 @@ export function NotificationProvider({
   }) => {
     const id = Math.random().toString(36).substring(2, 9);
     const newToast: ToastItem = { id, type, title, message, duration };
-    setToasts(prev => [...prev, newToast]);
+    setToasts(prev => {
+      if (prev.some(t => t.type === type && t.message === message)) {
+        return prev;
+      }
+      return [...prev.slice(-2), newToast];
+    });
 
     if (duration > 0) {
       setTimeout(() => {

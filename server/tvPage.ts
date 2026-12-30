@@ -50,8 +50,8 @@ export function renderSmartTvHtml(roomCode: string): string {
       height: 100%;
       min-height: 100vh;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-      background-color: #FDF8F5;
-      color: #2D241E;
+      background-color: #0A0F1E;
+      color: #FFFFFF;
       overflow: hidden;
     }
     .app {
@@ -64,12 +64,17 @@ export function renderSmartTvHtml(roomCode: string): string {
       width: 100%;
       height: 100vh;
       position: relative;
+      background-color: #0A0F1E;
+      background-image: radial-gradient(circle at 50% 18%, rgba(242, 101, 34, 0.28) 0%, rgba(10, 15, 30, 0) 58%), linear-gradient(180deg, #0E152B 0%, #070B16 100%);
+    }
+    .app.winner-mode {
+      background-image: radial-gradient(circle at 50% 22%, rgba(255, 215, 0, 0.34) 0%, rgba(10, 15, 30, 0) 58%), radial-gradient(circle at 18% 85%, rgba(242, 101, 34, 0.32) 0%, rgba(10, 15, 30, 0) 50%), linear-gradient(180deg, #121A34 0%, #070B16 100%);
     }
     .header {
-      height: 74px;
+      height: 76px;
       padding: 0 28px;
-      background-color: #FFFFFF;
-      border-bottom: 1px solid #EFE4DC;
+      background-color: rgba(7, 11, 22, 0.9);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
       display: -webkit-box;
       display: -webkit-flex;
       display: flex;
@@ -93,13 +98,13 @@ export function renderSmartTvHtml(roomCode: string): string {
     .logo-img {
       height: 46px;
       width: auto;
-      max-width: 120px;
+      max-width: 130px;
       object-fit: contain;
       border-radius: 10px;
       margin-right: 14px;
-      background: #FAF6F3;
-      padding: 4px;
-      border: 1px solid #EFE4DC;
+      background: #FFFFFF;
+      padding: 4px 8px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
       display: none;
     }
     .logo-fallback {
@@ -135,7 +140,7 @@ export function renderSmartTvHtml(roomCode: string): string {
     .session-title {
       font-size: 22px;
       font-weight: 800;
-      color: #2D241E;
+      color: #FFFFFF;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -145,9 +150,9 @@ export function renderSmartTvHtml(roomCode: string): string {
       margin-left: 12px;
       padding: 4px 12px;
       border-radius: 999px;
-      background-color: #FEE2E2;
-      color: #DC2626;
-      border: 1px solid #FECACA;
+      background-color: rgba(239, 68, 68, 0.22);
+      color: #FCA5A5;
+      border: 1px solid rgba(248, 113, 113, 0.45);
       font-size: 11px;
       font-weight: 800;
       letter-spacing: 1px;
@@ -157,7 +162,7 @@ export function renderSmartTvHtml(roomCode: string): string {
     }
     .subtitle {
       font-size: 12px;
-      color: #7C6E65;
+      color: #94A3B8;
       margin-top: 2px;
       font-weight: 600;
     }
@@ -173,9 +178,9 @@ export function renderSmartTvHtml(roomCode: string): string {
       margin-left: 10px;
       padding: 9px 16px;
       border-radius: 12px;
-      border: 1px solid #EFE4DC;
-      background-color: #FFFFFF;
-      color: #2D241E;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background-color: rgba(255, 255, 255, 0.1);
+      color: #FFFFFF;
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
@@ -183,7 +188,7 @@ export function renderSmartTvHtml(roomCode: string): string {
     .btn-primary {
       background-color: #F26522;
       color: #FFFFFF;
-      border-color: transparent;
+      border-color: rgba(255, 255, 255, 0.28);
     }
     .status-dot {
       display: inline-block;
@@ -208,21 +213,26 @@ export function renderSmartTvHtml(roomCode: string): string {
       -webkit-box-pack: center;
       -webkit-justify-content: center;
       justify-content: center;
-      padding: 24px 36px;
+      padding: 22px 36px;
       position: relative;
       overflow: hidden;
     }
     .card {
       width: 100%;
-      max-width: 1120px;
-      background-color: #FFFFFF;
-      border-radius: 28px;
-      border: 1px solid #EFE4DC;
-      box-shadow: 0 18px 46px rgba(45, 36, 30, 0.10);
-      padding: 44px 48px;
+      max-width: 1160px;
+      background-color: rgba(15, 23, 42, 0.88);
+      border-radius: 30px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+      padding: 40px 48px;
       text-align: center;
       position: relative;
       overflow: hidden;
+    }
+    .card-winner {
+      border: 3px solid #FFD700;
+      box-shadow: 0 0 70px rgba(255, 215, 0, 0.35), 0 24px 64px rgba(0, 0, 0, 0.65);
+      background-color: rgba(15, 23, 42, 0.94);
     }
     .top-bar {
       position: absolute;
@@ -232,25 +242,69 @@ export function renderSmartTvHtml(roomCode: string): string {
       height: 10px;
       background-color: #F26522;
     }
+    .top-bar-winner {
+      background-image: linear-gradient(90deg, #FFD700, #F26522, #FFE066, #F26522, #FFD700);
+    }
     .badge {
       display: inline-block;
-      padding: 7px 20px;
+      padding: 8px 22px;
       border-radius: 999px;
       font-size: 14px;
       font-weight: 800;
-      letter-spacing: 1px;
+      letter-spacing: 1.5px;
       text-transform: uppercase;
-      background-color: #FFF1E8;
-      color: #F26522;
+      background-color: rgba(255, 255, 255, 0.1);
+      color: #FCD34D;
+      border: 1px solid rgba(252, 211, 77, 0.35);
       margin-bottom: 18px;
     }
     .badge-winner {
-      background-color: #F26522;
-      color: #FFFFFF;
+      background-color: #FFD700;
+      background-image: linear-gradient(90deg, #FCD34D, #F59E0B, #FCD34D);
+      color: #0F172A;
+      border-color: #FEF08A;
+      font-size: 17px;
+      padding: 10px 28px;
+      letter-spacing: 2px;
+      box-shadow: 0 0 32px rgba(255, 215, 0, 0.55);
     }
     .badge-danger {
-      background-color: #FEE2E2;
-      color: #DC2626;
+      background-color: rgba(239, 68, 68, 0.22);
+      color: #FCA5A5;
+      border-color: rgba(248, 113, 113, 0.45);
+    }
+    .winner-trophy-row {
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-box-align: center;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-box-pack: center;
+      -webkit-justify-content: center;
+      justify-content: center;
+      margin-bottom: 18px;
+    }
+    .winner-trophy-badge {
+      width: 96px;
+      height: 96px;
+      border-radius: 26px;
+      background-color: #F59E0B;
+      background-image: linear-gradient(135deg, #FDE047, #F59E0B, #D97706);
+      color: #0F172A;
+      font-size: 48px;
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-box-align: center;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-box-pack: center;
+      -webkit-justify-content: center;
+      justify-content: center;
+      border: 3px solid #FEF08A;
+      box-shadow: 0 0 42px rgba(255, 215, 0, 0.55);
+      margin: 0 10px;
     }
     .prize-box {
       display: -webkit-inline-box;
@@ -262,96 +316,124 @@ export function renderSmartTvHtml(roomCode: string): string {
       -webkit-box-pack: center;
       -webkit-justify-content: center;
       justify-content: center;
-      background-color: #FAF6F3;
-      border: 1px solid #EFE4DC;
+      background-color: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 20px;
       padding: 14px 26px;
-      margin: 14px auto 24px auto;
+      margin: 10px auto 22px auto;
       max-width: 92%;
     }
     .prize-thumb {
       width: 78px;
       height: 78px;
       border-radius: 14px;
-      object-fit: cover;
+      object-fit: contain;
       margin-right: 18px;
-      border: 2px solid #FFFFFF;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+      border: 2px solid #FCD34D;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
       background-color: #FFFFFF;
+      padding: 3px;
     }
     .prize-thumb-lg {
-      width: 140px;
-      height: 140px;
-      border-radius: 22px;
-      object-fit: cover;
+      width: 150px;
+      height: 150px;
+      border-radius: 24px;
+      object-fit: contain;
       margin: 0 auto 18px auto;
       display: block;
-      border: 4px solid #FFFFFF;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
-      background-color: #FAF6F3;
+      border: 3px solid #FCD34D;
+      box-shadow: 0 0 40px rgba(255, 215, 0, 0.25);
+      background-color: #FFFFFF;
+      padding: 8px;
     }
     .prize-label {
       font-size: 12px;
       text-transform: uppercase;
       letter-spacing: 1.5px;
-      color: #7C6E65;
+      color: #FCD34D;
       font-weight: 700;
       text-align: left;
     }
     .prize-name {
       font-size: 32px;
       font-weight: 900;
-      color: #2D241E;
+      color: #FFFFFF;
       text-align: left;
       word-wrap: break-word;
     }
     .prize-stock {
       font-size: 13px;
-      color: #059669;
+      color: #6EE7B7;
       font-weight: 700;
       text-align: left;
       margin-top: 2px;
     }
     .hero-title {
-      font-size: 56px;
+      font-size: 54px;
       font-weight: 900;
-      color: #2D241E;
+      color: #FFFFFF;
       line-height: 1.1;
       margin-bottom: 12px;
       word-wrap: break-word;
     }
+    .countdown-ring {
+      width: 260px;
+      height: 260px;
+      border-radius: 50%;
+      margin: 18px auto;
+      border: 5px solid #FCD34D;
+      background-color: rgba(242, 101, 34, 0.25);
+      box-shadow: 0 0 70px rgba(255, 215, 0, 0.35);
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-box-align: center;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-box-pack: center;
+      -webkit-justify-content: center;
+      justify-content: center;
+    }
     .countdown-num {
-      font-size: 210px;
+      font-size: 170px;
       font-weight: 900;
       line-height: 1;
-      color: #F26522;
-      margin: 24px 0;
+      color: #FFFFFF;
+      text-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
     }
-    .field-block { margin-bottom: 20px; }
+    .field-block { margin-bottom: 18px; }
     .field-label {
       font-size: 14px;
       font-weight: 800;
       text-transform: uppercase;
-      letter-spacing: 2px;
-      color: #9A8C82;
+      letter-spacing: 2.2px;
+      color: #FCD34D;
       margin-bottom: 6px;
     }
     .field-primary {
-      font-size: 68px;
+      font-size: 72px;
       font-weight: 900;
-      color: #2D241E;
-      line-height: 1.1;
+      color: #FFFFFF;
+      line-height: 1.08;
       word-wrap: break-word;
       overflow-wrap: break-word;
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
     }
     .field-secondary {
       font-size: 34px;
       font-weight: 800;
-      color: #5C4F47;
+      color: #CBD5E1;
       line-height: 1.2;
       word-wrap: break-word;
     }
     .al-agua-dim { opacity: 0.4; }
+    .winner-underline {
+      width: 180px;
+      height: 6px;
+      border-radius: 999px;
+      margin: 22px auto 0 auto;
+      background-color: #FFD700;
+    }
     .kpi-row {
       display: -webkit-box;
       display: -webkit-flex;
@@ -359,25 +441,25 @@ export function renderSmartTvHtml(roomCode: string): string {
       -webkit-box-pack: center;
       -webkit-justify-content: center;
       justify-content: center;
-      margin-top: 24px;
+      margin-top: 22px;
     }
     .kpi {
       width: 210px;
       margin: 0 10px;
       padding: 18px 14px;
-      background-color: #FAF6F3;
-      border: 1px solid #EFE4DC;
+      background-color: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 18px;
     }
     .kpi-val {
       font-size: 36px;
       font-weight: 900;
-      color: #2D241E;
+      color: #FFFFFF;
     }
     .kpi-lbl {
       font-size: 12px;
       font-weight: 700;
-      color: #7C6E65;
+      color: #94A3B8;
       text-transform: uppercase;
       margin-top: 4px;
     }
@@ -387,7 +469,7 @@ export function renderSmartTvHtml(roomCode: string): string {
       display: none;
       position: fixed;
       top: 0; left: 0; right: 0; bottom: 0;
-      background-color: rgba(45, 36, 30, 0.45);
+      background-color: rgba(0, 0, 0, 0.65);
       z-index: 30;
     }
     .drawer-backdrop.open { display: block; }
@@ -398,9 +480,9 @@ export function renderSmartTvHtml(roomCode: string): string {
       bottom: 0;
       width: 420px;
       max-width: 90vw;
-      background-color: #FFFFFF;
-      border-left: 1px solid #EFE4DC;
-      box-shadow: -12px 0 36px rgba(0, 0, 0, 0.16);
+      background-color: #0B1120;
+      border-left: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: -12px 0 36px rgba(0, 0, 0, 0.55);
       z-index: 40;
       display: none;
       -webkit-box-orient: vertical;
@@ -414,7 +496,7 @@ export function renderSmartTvHtml(roomCode: string): string {
     }
     .drawer-head {
       padding: 20px 22px;
-      border-bottom: 1px solid #EFE4DC;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
       display: -webkit-box;
       display: -webkit-flex;
       display: flex;
@@ -425,7 +507,7 @@ export function renderSmartTvHtml(roomCode: string): string {
       -webkit-justify-content: space-between;
       justify-content: space-between;
     }
-    .drawer-title { font-size: 18px; font-weight: 800; color: #2D241E; }
+    .drawer-title { font-size: 18px; font-weight: 800; color: #FFFFFF; }
     .drawer-list {
       -webkit-box-flex: 1;
       -webkit-flex: 1;
@@ -436,8 +518,8 @@ export function renderSmartTvHtml(roomCode: string): string {
     .winner-item {
       padding: 14px 16px;
       border-radius: 16px;
-      background-color: #FAF6F3;
-      border: 1px solid #EFE4DC;
+      background-color: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       margin-bottom: 10px;
       display: -webkit-box;
       display: -webkit-flex;
@@ -470,9 +552,9 @@ export function renderSmartTvHtml(roomCode: string): string {
       -webkit-flex-shrink: 0;
       flex-shrink: 0;
     }
-    .winner-name { font-size: 15px; font-weight: 800; color: #2D241E; word-wrap: break-word; }
-    .winner-prize { font-size: 13px; font-weight: 700; color: #F26522; margin-top: 2px; }
-    .winner-time { font-size: 12px; color: #7C6E65; font-weight: 600; margin-left: 8px; -webkit-flex-shrink: 0; flex-shrink: 0; }
+    .winner-name { font-size: 15px; font-weight: 800; color: #FFFFFF; word-wrap: break-word; }
+    .winner-prize { font-size: 13px; font-weight: 700; color: #FCD34D; margin-top: 2px; }
+    .winner-time { font-size: 12px; color: #94A3B8; font-weight: 600; margin-left: 8px; -webkit-flex-shrink: 0; flex-shrink: 0; }
 
     #confetti-canvas {
       position: fixed;
@@ -491,6 +573,7 @@ export function renderSmartTvHtml(roomCode: string): string {
       .card { padding: 26px 18px; }
       .hero-title { font-size: 32px; }
       .field-primary { font-size: 36px; }
+      .countdown-ring { width: 180px; height: 180px; }
       .field-secondary { font-size: 20px; }
       .prize-name { font-size: 20px; }
       .countdown-num { font-size: 120px; }
@@ -591,33 +674,67 @@ export function renderSmartTvHtml(roomCode: string): string {
     }
 
     function playWinnerFanfare() {
-      playTone(523.25, 0.18, 0.16);
-      setTimeout(function () { playTone(659.25, 0.18, 0.16); }, 140);
-      setTimeout(function () { playTone(783.99, 0.22, 0.16); }, 280);
-      setTimeout(function () { playTone(1046.5, 0.45, 0.18); }, 440);
+      playTone(523.25, 0.22, 0.16);
+      setTimeout(function () { playTone(659.25, 0.22, 0.16); }, 110);
+      setTimeout(function () { playTone(783.99, 0.26, 0.17); }, 220);
+      setTimeout(function () { playTone(1046.5, 0.65, 0.19); }, 340);
+      setTimeout(function () { playTone(1318.5, 0.80, 0.15); }, 480);
+      setTimeout(function () { playTone(1567.9, 0.85, 0.12); }, 480);
     }
 
-    // Lightweight Canvas Confetti (zero external dependencies)
+    // Festive Multi-Wave Fireworks & Confetti (Pure ES5 Canvas 2D)
     var confettiParticles = [];
     var confettiRunning = false;
+    function spawnBurst(cx, cy, count, colors, speedMul) {
+      for (var i = 0; i < count; i++) {
+        var angle = Math.random() * Math.PI * 2;
+        var speed = (2.5 + Math.random() * 6.5) * (speedMul || 1);
+        confettiParticles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 2.2,
+          g: 0.11,
+          size: 7 + Math.random() * 8,
+          color: colors[i % colors.length],
+          rot: Math.random() * 360,
+          vrot: (Math.random() - 0.5) * 14,
+          life: 160 + Math.floor(Math.random() * 90)
+        });
+      }
+    }
+
     function launchConfetti(primary, secondary) {
       var canvas = document.getElementById('confetti-canvas');
       if (!canvas || !canvas.getContext) return;
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
-      var colors = [primary || '#F26522', secondary || '#FFD6B8', '#10B981', '#F59E0B', '#FFFFFF'];
-      for (var i = 0; i < 90; i++) {
+      var colors = ['#FFD700', '#FFA500', primary || '#F26522', secondary || '#FCD34D', '#34D399', '#FFFFFF'];
+
+      spawnBurst(canvas.width * 0.5, canvas.height * 0.38, 85, colors, 1.15);
+      setTimeout(function () {
+        spawnBurst(canvas.width * 0.22, canvas.height * 0.45, 55, colors, 1.0);
+        spawnBurst(canvas.width * 0.78, canvas.height * 0.45, 55, colors, 1.0);
+      }, 380);
+      setTimeout(function () {
+        spawnBurst(canvas.width * 0.5, canvas.height * 0.28, 70, colors, 1.1);
+      }, 850);
+
+      for (var i = 0; i < 95; i++) {
         confettiParticles.push({
           x: Math.random() * canvas.width,
-          y: -20 - Math.random() * 200,
-          vx: (Math.random() - 0.5) * 4,
-          vy: 2.5 + Math.random() * 4.5,
-          size: 7 + Math.random() * 7,
+          y: -20 - Math.random() * 260,
+          vx: (Math.random() - 0.5) * 3.5,
+          vy: 2.2 + Math.random() * 4.2,
+          g: 0.03,
+          size: 8 + Math.random() * 7,
           color: colors[i % colors.length],
           rot: Math.random() * 360,
-          vrot: (Math.random() - 0.5) * 10
+          vrot: (Math.random() - 0.5) * 12,
+          life: 240
         });
       }
+
       if (!confettiRunning) {
         confettiRunning = true;
         animateConfetti();
@@ -633,13 +750,15 @@ export function renderSmartTvHtml(roomCode: string): string {
         var p = confettiParticles[i];
         p.x += p.vx;
         p.y += p.vy;
+        p.vy += p.g || 0.04;
         p.rot += p.vrot;
-        if (p.y < canvas.height + 30) {
+        p.life -= 1;
+        if (p.y < canvas.height + 40 && p.life > 0) {
           ctx.save();
           ctx.translate(p.x, p.y);
           ctx.rotate(p.rot * Math.PI / 180);
           ctx.fillStyle = p.color;
-          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.55);
           ctx.restore();
           alive.push(p);
         }
@@ -683,8 +802,8 @@ export function renderSmartTvHtml(roomCode: string): string {
         '<div class="card">' +
           '<div class="top-bar"></div>' +
           '<div class="badge">Pantalla Vinculada</div>' +
-          '<div class="hero-title">Listo para el Sorteo</div>' +
-          '<p style="font-size:20px;color:#7C6E65;margin-top:8px;">Conectado a la sala <strong>' + esc(ROOM_CODE) + '</strong>. Esperando señal del administrador...</p>' +
+          '<div class="hero-title">Listo para el Show</div>' +
+          '<p style="font-size:20px;color:#CBD5E1;margin-top:8px;">Conectado a la sala <strong style="color:#FCD34D;">' + esc(ROOM_CODE) + '</strong>. Esperando se&ntilde;al del organizador...</p>' +
         '</div>';
     }
 
@@ -758,9 +877,7 @@ export function renderSmartTvHtml(roomCode: string): string {
     function renderState(s) {
       var cust = s.customization || {};
       var primary = cust.primaryColor || '#F26522';
-      var secondary = cust.secondaryColor || '#FFD6B8';
-      var bg = cust.backgroundColor || '#FDF8F5';
-      var txt = cust.textColor || '#2D241E';
+      var secondary = cust.secondaryColor || '#FCD34D';
 
       // Fast path during raffling: update ONLY the participant text container (no image/card rebuild)
       if (prevPhase === 'raffling' && s.phase === 'raffling') {
@@ -772,10 +889,8 @@ export function renderSmartTvHtml(roomCode: string): string {
         }
       }
 
-      document.body.style.backgroundColor = bg;
-      document.body.style.color = txt;
-      elApp.style.backgroundColor = bg;
-      elTitle.innerHTML = esc(s.sessionName || 'Sorteo Oficial en Vivo');
+      elApp.className = s.phase === 'winner' ? 'app winner-mode' : 'app';
+      elTitle.innerHTML = esc(s.sessionName || 'Gran Sorteo en Vivo');
       elFallback.style.backgroundColor = primary;
       elBtnWinners.style.backgroundColor = primary;
 
@@ -814,16 +929,16 @@ export function renderSmartTvHtml(roomCode: string): string {
                 '<div class="winner-num" style="background-color:' + esc(primary) + ';">' + (winners.length - i) + '</div>' +
                 '<div style="min-width:0;">' +
                   '<div class="winner-name">' + esc(w.participantName) + '</div>' +
-                  '<div class="winner-prize" style="color:' + esc(primary) + ';">' + esc(w.prizeName) + '</div>' +
+                  '<div class="winner-prize">' + esc(w.prizeName) + '</div>' +
                 '</div>' +
               '</div>' +
               '<div class="winner-time">' + esc(tStr) + '</div>' +
             '</div>';
         }
-        elDrawerList.innerHTML = wHtml || '<p style="color:#7C6E65;text-align:center;padding:24px;">Aún no hay ganadores.</p>';
+        elDrawerList.innerHTML = wHtml || '<p style="color:#94A3B8;text-align:center;padding:24px;">A&uacute;n no hay ganadores.</p>';
       }
 
-      // Sound & confetti cues
+      // Sound & festive fireworks cues
       if (s.phase === 'countdown') {
         playTone(660, 0.12, 0.12);
       } else if (s.phase === 'raffling') {
@@ -840,7 +955,7 @@ export function renderSmartTvHtml(roomCode: string): string {
       }
       prevPhase = s.phase;
 
-      // Render main stage (full screen!)
+      // Render main broadcast show stage (full screen!)
       var html = '';
       if (s.phase === 'idle') {
         var prizeHtml = '';
@@ -852,7 +967,7 @@ export function renderSmartTvHtml(roomCode: string): string {
             imgHtml +
             '<div class="prize-box">' +
               '<div>' +
-                '<div class="prize-label" style="text-align:center;">Próximo Premio a Sortear</div>' +
+                '<div class="prize-label" style="text-align:center;">Pr&oacute;ximo Premio a Sortear</div>' +
                 '<div class="prize-name" style="text-align:center;">' + esc(s.selectedPrize.name) + '</div>' +
                 '<div class="prize-stock" style="text-align:center;">' + esc(s.selectedPrize.remaining) + ' de ' + esc(s.selectedPrize.total) + ' disponibles</div>' +
               '</div>' +
@@ -861,13 +976,13 @@ export function renderSmartTvHtml(roomCode: string): string {
         html =
           '<div class="card">' +
             '<div class="top-bar" style="background-color:' + esc(primary) + ';"></div>' +
-            '<div class="badge" style="color:' + esc(primary) + ';">Sorteo Oficial en Vivo</div>' +
-            '<div class="hero-title">¡Sorteo Preparado!</div>' +
+            '<div class="badge">&#10024; Sorteo Oficial en Vivo &#10024;</div>' +
+            '<div class="hero-title">&iexcl;Prep&aacute;rate para Ganar!</div>' +
             prizeHtml +
             '<div class="kpi-row">' +
               '<div class="kpi"><div class="kpi-val">' + esc(s.availablePoolCount) + '</div><div class="kpi-lbl">Participantes</div></div>' +
-              '<div class="kpi"><div class="kpi-val">' + esc(s.totalRemainingPrizes) + '</div><div class="kpi-lbl">Premios Disp.</div></div>' +
-              '<div class="kpi"><div class="kpi-val">' + esc(winners.length) + '</div><div class="kpi-lbl">Premiados</div></div>' +
+              '<div class="kpi"><div class="kpi-val" style="color:#FCD34D;">' + esc(s.totalRemainingPrizes) + '</div><div class="kpi-lbl">Premios Disp.</div></div>' +
+              '<div class="kpi"><div class="kpi-val" style="color:#6EE7B7;">' + esc(winners.length) + '</div><div class="kpi-lbl">Ganadores</div></div>' +
             '</div>' +
           '</div>';
       } else if (s.phase === 'countdown') {
@@ -875,8 +990,8 @@ export function renderSmartTvHtml(roomCode: string): string {
         html =
           '<div class="card">' +
             '<div class="top-bar" style="background-color:' + esc(primary) + ';"></div>' +
-            (pName ? '<div class="badge" style="color:' + esc(primary) + ';">Sorteando: ' + esc(pName) + '</div>' : '') +
-            '<div class="countdown-num" style="color:' + esc(primary) + ';">' + esc(s.countdown) + '</div>' +
+            (pName ? '<div class="badge">Sorteando: ' + esc(pName) + '</div>' : '') +
+            '<div class="countdown-ring" style="border-color:' + esc(secondary) + ';"><div class="countdown-num">' + esc(s.countdown) + '</div></div>' +
           '</div>';
       } else {
         var prizeTitle = (s.phase === 'winner' && s.latestWinner) ? s.latestWinner.prizeName : (s.selectedPrize ? s.selectedPrize.name : 'Premio');
@@ -884,32 +999,41 @@ export function renderSmartTvHtml(roomCode: string): string {
           ? s.latestWinner.prizeImageUrl
           : (s.selectedPrize ? s.selectedPrize.imageUrl : null);
 
+        var isWin = s.phase === 'winner';
         var statusBadge = '';
-        if (s.phase === 'winner') {
-          statusBadge = '<div class="badge badge-winner" style="background-color:' + esc(primary) + ';">★ ¡FELICIDADES AL GANADOR! ★</div>';
+        var trophyBlock = '';
+        if (isWin) {
+          statusBadge = '<div class="badge badge-winner">&#9733; &iexcl;FELICIDADES AL GANADOR! &#9733;</div>';
+          trophyBlock =
+            '<div class="winner-trophy-row">' +
+              '<div class="winner-trophy-badge">&#127942;</div>' +
+              (prizeImg ? '<img class="prize-thumb" style="width:96px;height:96px;margin:0 10px;border-width:3px;" src="' + esc(prizeImg) + '" alt="Premio" />' : '') +
+            '</div>';
         } else if (s.phase === 'al-agua') {
-          statusBadge = '<div class="badge badge-danger">¡AL AGUA!</div>';
+          statusBadge = '<div class="badge badge-danger">&iexcl;AL AGUA!</div>';
         } else if (s.phase === 'raffling') {
-          statusBadge = '<div class="badge" style="color:' + esc(primary) + ';">Seleccionando Ganador...</div>';
+          statusBadge = '<div class="badge">Girando Ruleta en Vivo...</div>';
         }
 
         var fieldsHtml = buildFieldsHtml(s);
 
         var prizeHeaderHtml =
           '<div class="prize-box">' +
-            (prizeImg ? '<img class="prize-thumb" src="' + esc(prizeImg) + '" alt="Premio" />' : '') +
+            (!isWin && prizeImg ? '<img class="prize-thumb" src="' + esc(prizeImg) + '" alt="Premio" />' : '') +
             '<div>' +
-              '<div class="prize-label">Premio en Juego</div>' +
+              '<div class="prize-label">' + (isWin ? 'Premio Ganado' : 'Premio en Juego') + '</div>' +
               '<div class="prize-name">' + esc(prizeTitle) + '</div>' +
             '</div>' +
           '</div>';
 
         html =
-          '<div class="card">' +
-            '<div class="top-bar" style="background-color:' + esc(primary) + ';"></div>' +
+          '<div class="card' + (isWin ? ' card-winner' : '') + '">' +
+            '<div class="top-bar' + (isWin ? ' top-bar-winner' : '') + '" style="' + (isWin ? '' : 'background-color:' + esc(primary) + ';') + '"></div>' +
+            trophyBlock +
             statusBadge +
             '<div>' + prizeHeaderHtml + '</div>' +
             '<div id="tv-fields-container">' + fieldsHtml + '</div>' +
+            (isWin ? '<div class="winner-underline"></div>' : '') +
           '</div>';
       }
 
