@@ -580,18 +580,121 @@ export function renderSmartTvHtml(roomCode: string): string {
       .kpi { width: 30%; margin: 0 4px; padding: 12px 6px; }
       .kpi-val { font-size: 24px; }
     }
+
+    /* Daytime Brand Stage (Default — vibrant, high-contrast for daylight/bright rooms) */
+    body.day-body { background-color: #FFF9F4; color: #2D241E; }
+    .app.day-mode {
+      background-color: #FFF9F4;
+      color: #2D241E;
+    }
+    .app.day-mode .header {
+      background-color: rgba(255, 255, 255, 0.96);
+      border-bottom: 1px solid #EFE4DC;
+      box-shadow: 0 4px 16px rgba(45, 36, 30, 0.06);
+    }
+    .app.day-mode .logo-img {
+      background: #FAF6F3;
+      border-color: #EFE4DC;
+    }
+    .app.day-mode .session-title { color: #1E293B; }
+    .app.day-mode .live-pill {
+      background-color: #FEE2E2;
+      color: #DC2626;
+      border-color: #FECACA;
+    }
+    .app.day-mode .subtitle { color: #64748B; }
+    .app.day-mode .btn {
+      background-color: #FFFFFF;
+      color: #1E293B;
+      border-color: #E2E8F0;
+    }
+    .app.day-mode .btn-primary {
+      color: #FFFFFF;
+      border-color: transparent;
+    }
+    .app.day-mode .card {
+      background-color: rgba(255, 255, 255, 0.96);
+      border: 2px solid #EFE4DC;
+      box-shadow: 0 24px 64px rgba(45, 36, 30, 0.14);
+      color: #1E293B;
+    }
+    .app.day-mode .card-winner {
+      background-color: #FFFFFF;
+      border: 4px solid #F26522;
+      box-shadow: 0 24px 70px rgba(242, 101, 34, 0.28), 0 0 0 6px rgba(255, 215, 0, 0.32);
+    }
+    .app.day-mode .badge {
+      background-color: #FFF1E8;
+      color: #F26522;
+      border-color: rgba(242, 101, 34, 0.3);
+    }
+    .app.day-mode .badge-winner {
+      background-color: #F26522;
+      background-image: linear-gradient(90deg, #F26522, #F59E0B, #F26522);
+      color: #FFFFFF;
+      border-color: #FEF08A;
+      box-shadow: 0 10px 30px rgba(242, 101, 34, 0.4);
+    }
+    .app.day-mode .badge-danger {
+      background-color: #FEE2E2;
+      color: #DC2626;
+      border-color: #FECACA;
+    }
+    .app.day-mode .prize-box {
+      background-color: #FAF6F3;
+      border: 1px solid #EFE4DC;
+    }
+    .app.day-mode .prize-label { color: #F26522; }
+    .app.day-mode .prize-name { color: #1E293B; }
+    .app.day-mode .prize-stock { color: #059669; }
+    .app.day-mode .hero-title { color: #0F172A; }
+    .app.day-mode .field-label { color: #64748B; }
+    .app.day-mode .field-primary {
+      color: #0F172A;
+      text-shadow: none;
+    }
+    .app.day-mode .field-secondary { color: #475569; }
+    .app.day-mode .kpi {
+      background-color: #FAF6F3;
+      border-color: #EFE4DC;
+    }
+    .app.day-mode .kpi-val { color: #0F172A; }
+    .app.day-mode .kpi-lbl { color: #64748B; }
+    .app.day-mode .countdown-ring {
+      border: 6px solid #FFFFFF;
+      background-color: #F26522;
+      box-shadow: 0 22px 60px rgba(242, 101, 34, 0.45);
+    }
+    .drawer.day-drawer {
+      background-color: #FFFFFF;
+      border-left: 1px solid #EFE4DC;
+    }
+    .drawer.day-drawer .drawer-head { border-bottom-color: #EFE4DC; }
+    .drawer.day-drawer .drawer-title { color: #0F172A; }
+    .drawer.day-drawer .btn {
+      background-color: #F8FAFC;
+      color: #1E293B;
+      border-color: #E2E8F0;
+    }
+    .drawer.day-drawer .winner-item {
+      background-color: #FAF6F3;
+      border-color: #EFE4DC;
+    }
+    .drawer.day-drawer .winner-name { color: #0F172A; }
+    .drawer.day-drawer .winner-prize { color: #F26522; }
+    .drawer.day-drawer .winner-time { color: #64748B; }
   </style>
 </head>
-<body>
+<body class="day-body">
   <canvas id="confetti-canvas"></canvas>
-  <div class="app" id="app-root">
+  <div class="app day-mode" id="app-root">
     <header class="header">
       <div class="brand">
         <img id="brand-logo" class="logo-img" alt="Logo" />
         <div id="brand-fallback" class="logo-fallback">★</div>
         <div class="title-wrap">
           <div class="title-row">
-            <div id="session-title" class="session-title">Sorteo Oficial en Vivo</div>
+            <div id="session-title" class="session-title">Gran Sorteo en Vivo</div>
             <span class="live-pill">EN VIVO</span>
           </div>
           <div class="subtitle">Modo Smart TV · Sala <strong id="room-label">${safeRoom}</strong></div>
@@ -600,6 +703,7 @@ export function renderSmartTvHtml(roomCode: string): string {
       <div class="controls">
         <span class="btn" style="cursor:default;"><span id="status-dot" class="status-dot"></span><span id="status-text">Conectando...</span></span>
         <button type="button" id="btn-winners" class="btn btn-primary" style="display:none;">Ganadores (<span id="winners-count">0</span>)</button>
+        <button type="button" id="btn-theme" class="btn">Modo Noche</button>
         <button type="button" id="btn-sound" class="btn">Sonido: ON</button>
         <button type="button" id="btn-fs" class="btn">Pantalla Completa</button>
       </div>
@@ -609,7 +713,7 @@ export function renderSmartTvHtml(roomCode: string): string {
   </div>
 
   <div id="drawer-backdrop" class="drawer-backdrop"></div>
-  <aside id="winners-drawer" class="drawer" aria-label="Lista de ganadores">
+  <aside id="winners-drawer" class="drawer day-drawer" aria-label="Lista de ganadores">
     <div class="drawer-head">
       <div class="drawer-title">Ganadores del Sorteo (<span id="drawer-count">0</span>)</div>
       <button type="button" id="btn-close-drawer" class="btn">Cerrar</button>
@@ -627,6 +731,12 @@ export function renderSmartTvHtml(roomCode: string): string {
     var prevWinnerKey = '';
     var ws = null;
     var audioCtx = null;
+    var stageTheme = 'day';
+    try {
+      if (window.localStorage && localStorage.getItem('sorteoflow_tv_stage_theme') === 'night') {
+        stageTheme = 'night';
+      }
+    } catch (e) {}
 
     var elApp = document.getElementById('app-root');
     var elStage = document.getElementById('stage');
@@ -641,6 +751,7 @@ export function renderSmartTvHtml(roomCode: string): string {
     var elDrawer = document.getElementById('winners-drawer');
     var elBackdrop = document.getElementById('drawer-backdrop');
     var elDrawerList = document.getElementById('drawer-list');
+    var elBtnTheme = document.getElementById('btn-theme');
     var elBtnSound = document.getElementById('btn-sound');
     var elBtnFs = document.getElementById('btn-fs');
     var elBtnCloseDrawer = document.getElementById('btn-close-drawer');
@@ -771,15 +882,51 @@ export function renderSmartTvHtml(roomCode: string): string {
       }
     }
 
+    function applyStageTheme(primary, secondary, brandBg, isWin) {
+      var isDay = stageTheme === 'day';
+      document.body.className = isDay ? 'day-body' : '';
+      elDrawer.className = (drawerOpen ? 'drawer open' : 'drawer') + (isDay ? ' day-drawer' : '');
+      elBtnTheme.innerHTML = isDay ? 'Modo Noche' : 'Modo D&iacute;a';
+      var p = primary || '#F26522';
+      var sec = secondary || '#FFC23D';
+      var bg = brandBg || '#FFF9F4';
+      if (isDay) {
+        elApp.className = isWin ? 'app day-mode winner-mode' : 'app day-mode';
+        elApp.style.backgroundColor = bg;
+        if (isWin) {
+          elApp.style.backgroundImage = 'radial-gradient(circle at 50% 18%, rgba(255, 215, 0, 0.42) 0%, rgba(255,255,255,0) 56%), linear-gradient(155deg, #FFFFFF 0%, ' + bg + ' 55%, ' + sec + ' 135%)';
+        } else {
+          elApp.style.backgroundImage = 'radial-gradient(circle at 14% 18%, ' + p + '33 0%, rgba(255,255,255,0) 46%), radial-gradient(circle at 86% 20%, ' + sec + '66 0%, rgba(255,255,255,0) 48%), linear-gradient(160deg, #FFFFFF 0%, ' + bg + ' 62%, ' + sec + '33 100%)';
+        }
+      } else {
+        elApp.className = isWin ? 'app winner-mode' : 'app';
+        elApp.style.backgroundColor = '#0A0F1E';
+        elApp.style.backgroundImage = '';
+      }
+    }
+
     function toggleDrawer(force) {
       drawerOpen = typeof force === 'boolean' ? force : !drawerOpen;
-      elDrawer.className = drawerOpen ? 'drawer open' : 'drawer';
+      elDrawer.className = (drawerOpen ? 'drawer open' : 'drawer') + (stageTheme === 'day' ? ' day-drawer' : '');
       elBackdrop.className = drawerOpen ? 'drawer-backdrop open' : 'drawer-backdrop';
     }
 
     elBtnWinners.onclick = function () { toggleDrawer(); };
     elBtnCloseDrawer.onclick = function () { toggleDrawer(false); };
     elBackdrop.onclick = function () { toggleDrawer(false); };
+    elBtnTheme.onclick = function () {
+      stageTheme = stageTheme === 'day' ? 'night' : 'day';
+      try {
+        if (window.localStorage) localStorage.setItem('sorteoflow_tv_stage_theme', stageTheme);
+      } catch (e) {}
+      if (state) {
+        prevPhase = '';
+        renderState(state);
+      } else {
+        applyStageTheme('#F26522', '#FFC23D', '#FFF9F4', false);
+        renderWaiting();
+      }
+    };
     elBtnSound.onclick = function () {
       soundEnabled = !soundEnabled;
       elBtnSound.innerHTML = soundEnabled ? 'Sonido: ON' : 'Sonido: OFF';
@@ -798,12 +945,15 @@ export function renderSmartTvHtml(roomCode: string): string {
     };
 
     function renderWaiting() {
+      applyStageTheme('#F26522', '#FFC23D', '#FFF9F4', false);
+      var subColor = stageTheme === 'day' ? '#475569' : '#CBD5E1';
+      var codeColor = stageTheme === 'day' ? '#F26522' : '#FCD34D';
       elStage.innerHTML =
         '<div class="card">' +
           '<div class="top-bar"></div>' +
           '<div class="badge">Pantalla Vinculada</div>' +
           '<div class="hero-title">Listo para el Show</div>' +
-          '<p style="font-size:20px;color:#CBD5E1;margin-top:8px;">Conectado a la sala <strong style="color:#FCD34D;">' + esc(ROOM_CODE) + '</strong>. Esperando se&ntilde;al del organizador...</p>' +
+          '<p style="font-size:20px;color:' + subColor + ';margin-top:8px;">Conectado a la sala <strong style="color:' + codeColor + ';">' + esc(ROOM_CODE) + '</strong>. Esperando se&ntilde;al del organizador...</p>' +
         '</div>';
     }
 
@@ -878,6 +1028,8 @@ export function renderSmartTvHtml(roomCode: string): string {
       var cust = s.customization || {};
       var primary = cust.primaryColor || '#F26522';
       var secondary = cust.secondaryColor || '#FCD34D';
+      var brandBg = cust.backgroundColor || '#FFF9F4';
+      var isDay = stageTheme === 'day';
 
       // Fast path during raffling: update ONLY the participant text container (no image/card rebuild)
       if (prevPhase === 'raffling' && s.phase === 'raffling') {
@@ -889,7 +1041,7 @@ export function renderSmartTvHtml(roomCode: string): string {
         }
       }
 
-      elApp.className = s.phase === 'winner' ? 'app winner-mode' : 'app';
+      applyStageTheme(primary, secondary, brandBg, s.phase === 'winner');
       elTitle.innerHTML = esc(s.sessionName || 'Gran Sorteo en Vivo');
       elFallback.style.backgroundColor = primary;
       elBtnWinners.style.backgroundColor = primary;
@@ -908,7 +1060,7 @@ export function renderSmartTvHtml(roomCode: string): string {
       }
 
       var winners = s.recentWinners || [];
-      var wKeySig = winners.length + ':' + (winners[0] ? winners[0].date : '');
+      var wKeySig = winners.length + ':' + (winners[0] ? winners[0].date : '') + ':' + stageTheme;
       if (wKeySig !== lastWinnersKey) {
         lastWinnersKey = wKeySig;
         elWinnersCount.innerHTML = String(winners.length);
@@ -929,7 +1081,7 @@ export function renderSmartTvHtml(roomCode: string): string {
                 '<div class="winner-num" style="background-color:' + esc(primary) + ';">' + (winners.length - i) + '</div>' +
                 '<div style="min-width:0;">' +
                   '<div class="winner-name">' + esc(w.participantName) + '</div>' +
-                  '<div class="winner-prize">' + esc(w.prizeName) + '</div>' +
+                  '<div class="winner-prize" style="' + (isDay ? 'color:' + esc(primary) + ';' : '') + '">' + esc(w.prizeName) + '</div>' +
                 '</div>' +
               '</div>' +
               '<div class="winner-time">' + esc(tStr) + '</div>' +
@@ -955,19 +1107,22 @@ export function renderSmartTvHtml(roomCode: string): string {
       }
       prevPhase = s.phase;
 
+      var accentColor = isDay ? primary : '#FCD34D';
+      var emeraldColor = isDay ? '#059669' : '#6EE7B7';
+
       // Render main broadcast show stage (full screen!)
       var html = '';
       if (s.phase === 'idle') {
         var prizeHtml = '';
         if (s.selectedPrize) {
           var imgHtml = s.selectedPrize.imageUrl
-            ? '<img class="prize-thumb-lg" src="' + esc(s.selectedPrize.imageUrl) + '" alt="Premio" />'
+            ? '<img class="prize-thumb-lg" style="border-color:' + esc(primary) + ';" src="' + esc(s.selectedPrize.imageUrl) + '" alt="Premio" />'
             : '';
           prizeHtml =
             imgHtml +
             '<div class="prize-box">' +
               '<div>' +
-                '<div class="prize-label" style="text-align:center;">Pr&oacute;ximo Premio a Sortear</div>' +
+                '<div class="prize-label" style="text-align:center;color:' + esc(accentColor) + ';">Pr&oacute;ximo Premio a Sortear</div>' +
                 '<div class="prize-name" style="text-align:center;">' + esc(s.selectedPrize.name) + '</div>' +
                 '<div class="prize-stock" style="text-align:center;">' + esc(s.selectedPrize.remaining) + ' de ' + esc(s.selectedPrize.total) + ' disponibles</div>' +
               '</div>' +
@@ -975,23 +1130,26 @@ export function renderSmartTvHtml(roomCode: string): string {
         }
         html =
           '<div class="card">' +
-            '<div class="top-bar" style="background-color:' + esc(primary) + ';"></div>' +
-            '<div class="badge">&#10024; Sorteo Oficial en Vivo &#10024;</div>' +
+            '<div class="top-bar" style="background-image:linear-gradient(90deg,' + esc(primary) + ',#FFD700,' + esc(secondary) + ');"></div>' +
+            '<div class="badge" style="' + (isDay ? 'color:' + esc(primary) + ';border-color:' + esc(primary) + ';' : '') + '">&#10024; Sorteo Oficial en Vivo &#10024;</div>' +
             '<div class="hero-title">&iexcl;Prep&aacute;rate para Ganar!</div>' +
             prizeHtml +
             '<div class="kpi-row">' +
               '<div class="kpi"><div class="kpi-val">' + esc(s.availablePoolCount) + '</div><div class="kpi-lbl">Participantes</div></div>' +
-              '<div class="kpi"><div class="kpi-val" style="color:#FCD34D;">' + esc(s.totalRemainingPrizes) + '</div><div class="kpi-lbl">Premios Disp.</div></div>' +
-              '<div class="kpi"><div class="kpi-val" style="color:#6EE7B7;">' + esc(winners.length) + '</div><div class="kpi-lbl">Ganadores</div></div>' +
+              '<div class="kpi"><div class="kpi-val" style="color:' + esc(accentColor) + ';">' + esc(s.totalRemainingPrizes) + '</div><div class="kpi-lbl">Premios Disp.</div></div>' +
+              '<div class="kpi"><div class="kpi-val" style="color:' + esc(emeraldColor) + ';">' + esc(winners.length) + '</div><div class="kpi-lbl">Ganadores</div></div>' +
             '</div>' +
           '</div>';
       } else if (s.phase === 'countdown') {
         var pName = s.selectedPrize ? s.selectedPrize.name : '';
+        var ringStyle = isDay
+          ? 'background-image:linear-gradient(135deg,' + esc(primary) + ',' + esc(secondary) + ');border-color:#FFFFFF;'
+          : 'border-color:' + esc(secondary) + ';';
         html =
           '<div class="card">' +
-            '<div class="top-bar" style="background-color:' + esc(primary) + ';"></div>' +
-            (pName ? '<div class="badge">Sorteando: ' + esc(pName) + '</div>' : '') +
-            '<div class="countdown-ring" style="border-color:' + esc(secondary) + ';"><div class="countdown-num">' + esc(s.countdown) + '</div></div>' +
+            '<div class="top-bar" style="background-image:linear-gradient(90deg,' + esc(primary) + ',' + esc(secondary) + ');"></div>' +
+            (pName ? '<div class="badge" style="' + (isDay ? 'color:' + esc(primary) + ';' : '') + '">Sorteando: ' + esc(pName) + '</div>' : '') +
+            '<div class="countdown-ring" style="' + ringStyle + '"><div class="countdown-num">' + esc(s.countdown) + '</div></div>' +
           '</div>';
       } else {
         var prizeTitle = (s.phase === 'winner' && s.latestWinner) ? s.latestWinner.prizeName : (s.selectedPrize ? s.selectedPrize.name : 'Premio');
@@ -1003,37 +1161,45 @@ export function renderSmartTvHtml(roomCode: string): string {
         var statusBadge = '';
         var trophyBlock = '';
         if (isWin) {
-          statusBadge = '<div class="badge badge-winner">&#9733; &iexcl;FELICIDADES AL GANADOR! &#9733;</div>';
+          var winBadgeStyle = isDay
+            ? 'background-image:linear-gradient(135deg,' + esc(primary) + ',#F59E0B);color:#FFFFFF;'
+            : '';
+          statusBadge = '<div class="badge badge-winner" style="' + winBadgeStyle + '">&#9733; &iexcl;FELICIDADES AL GANADOR! &#9733;</div>';
           trophyBlock =
             '<div class="winner-trophy-row">' +
               '<div class="winner-trophy-badge">&#127942;</div>' +
-              (prizeImg ? '<img class="prize-thumb" style="width:96px;height:96px;margin:0 10px;border-width:3px;" src="' + esc(prizeImg) + '" alt="Premio" />' : '') +
+              (prizeImg ? '<img class="prize-thumb" style="width:96px;height:96px;margin:0 10px;border-width:3px;border-color:' + esc(primary) + ';" src="' + esc(prizeImg) + '" alt="Premio" />' : '') +
             '</div>';
         } else if (s.phase === 'al-agua') {
           statusBadge = '<div class="badge badge-danger">&iexcl;AL AGUA!</div>';
         } else if (s.phase === 'raffling') {
-          statusBadge = '<div class="badge">Girando Ruleta en Vivo...</div>';
+          statusBadge = '<div class="badge" style="' + (isDay ? 'color:' + esc(primary) + ';' : '') + '">Girando Ruleta en Vivo...</div>';
         }
 
         var fieldsHtml = buildFieldsHtml(s);
 
         var prizeHeaderHtml =
           '<div class="prize-box">' +
-            (!isWin && prizeImg ? '<img class="prize-thumb" src="' + esc(prizeImg) + '" alt="Premio" />' : '') +
+            (!isWin && prizeImg ? '<img class="prize-thumb" style="border-color:' + esc(primary) + ';" src="' + esc(prizeImg) + '" alt="Premio" />' : '') +
             '<div>' +
-              '<div class="prize-label">' + (isWin ? 'Premio Ganado' : 'Premio en Juego') + '</div>' +
+              '<div class="prize-label" style="color:' + esc(accentColor) + ';">' + (isWin ? 'Premio Ganado' : 'Premio en Juego') + '</div>' +
               '<div class="prize-name">' + esc(prizeTitle) + '</div>' +
             '</div>' +
           '</div>';
 
+        var cardBorderStyle = (isWin && isDay) ? 'border-color:' + esc(primary) + ';' : '';
+        var topBarStyle = isWin
+          ? 'background-image:linear-gradient(90deg,' + esc(primary) + ',#FFD700,' + esc(secondary) + ',#FFD700,' + esc(primary) + ');'
+          : 'background-image:linear-gradient(90deg,' + esc(primary) + ',' + esc(secondary) + ');';
+
         html =
-          '<div class="card' + (isWin ? ' card-winner' : '') + '">' +
-            '<div class="top-bar' + (isWin ? ' top-bar-winner' : '') + '" style="' + (isWin ? '' : 'background-color:' + esc(primary) + ';') + '"></div>' +
+          '<div class="card' + (isWin ? ' card-winner' : '') + '" style="' + cardBorderStyle + '">' +
+            '<div class="top-bar' + (isWin ? ' top-bar-winner' : '') + '" style="' + topBarStyle + '"></div>' +
             trophyBlock +
             statusBadge +
             '<div>' + prizeHeaderHtml + '</div>' +
             '<div id="tv-fields-container">' + fieldsHtml + '</div>' +
-            (isWin ? '<div class="winner-underline"></div>' : '') +
+            (isWin ? '<div class="winner-underline" style="background-image:linear-gradient(90deg,' + esc(primary) + ',#FFD700,' + esc(primary) + ');"></div>' : '') +
           '</div>';
       }
 
