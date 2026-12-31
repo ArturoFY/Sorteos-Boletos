@@ -20,6 +20,7 @@ import Papa from 'papaparse';
 import { useNotification } from '../context/NotificationContext';
 import { getParticipantName, NAME_ALIASES, normalizeHeader } from '../utils/participantHelpers';
 import {
+  formatClaimDeadlineSpanish,
   generateCorporateCertificateImage,
   generateCorporateCertificatePdf,
   generateCorporateMinutesPdf,
@@ -39,8 +40,16 @@ interface HistoryViewProps {
   canShare?: boolean;
   canExport?: boolean;
   canDelete?: boolean;
+  canEditDeadline?: boolean;
+  canUpdateStatus?: boolean;
   winnerSessions?: RaffleSession[];
   activeSessionId?: string | null;
+  onUpdateWinnerStatus?: (
+    sessionId: string,
+    winnerIndex: number,
+    patch: { whatsappSent?: boolean; claimed?: boolean }
+  ) => Promise<void> | void;
+  onUpdateClaimDeadline?: (sessionId: string, deadline: string) => Promise<void> | void;
 }
 
 function extractWinnerPhone(participant: Participant): string {
@@ -85,8 +94,12 @@ export default function HistoryView({
   canShare = true,
   canExport = true,
   canDelete: rawCanDelete = true,
+  canEditDeadline = true,
+  canUpdateStatus = true,
   winnerSessions = [],
   activeSessionId = null,
+  onUpdateWinnerStatus,
+  onUpdateClaimDeadline,
 }: HistoryViewProps) {
   const { success, error, info, confirm } = useNotification();
 
@@ -117,6 +130,10 @@ export default function HistoryView({
   const isViewingActiveSession =
     !selectedSessionObj || (Boolean(activeSessionId) && selectedSessionObj.id === activeSessionId);
 
+  const effectiveSessionId = isViewingActiveSession
+    ? activeSessionId || selectedSessionObj?.id || ''
+    : selectedSessionObj.id;
+
   const winners = isViewingActiveSession ? activeWinners : selectedSessionObj.winners || [];
   const rawParticipants = isViewingActiveSession
     ? activeRawParticipants
@@ -126,6 +143,8 @@ export default function HistoryView({
   const prizes = isViewingActiveSession ? activePrizes : selectedSessionObj.prizes || [];
   const sessionName = isViewingActiveSession ? activeSessionName : selectedSessionObj.name;
   const canDelete = rawCanDelete && isViewingActiveSession;
+  const claimDeadline = config.prizeClaimDeadline || '';
+  const formattedClaimDeadline = formatClaimDeadlineSpanish(claimDeadline);
 
   // Removal modal state
   const [selectedWinnerIndex, setSelectedWinnerIndex] = useState<number | null>(null);
@@ -133,6 +152,7 @@ export default function HistoryView({
 
   // WhatsApp Certificate Share Modal state (2-step flow like Tickets)
   const [whatsAppWinner, setWhatsAppWinner] = useState<WinnerRecord | null>(null);
+  const [whatsAppWinnerIndex, setWhatsAppWinnerIndex] = useState<number | null>(null);
   const [waPhone, setWaPhone] = useState('');
   const [waMessage, setWaMessage] = useState('');
   const [waPreviewUrl, setWaPreviewUrl] = useState<string | null>(null);
@@ -237,6 +257,7 @@ export default function HistoryView({
         tenantName,
         sessionName,
         tableColumns,
+        prizeClaimDeadline: claimDeadline,
         getUnencryptedParticipant,
       });
       success('Acta oficial corporativa generada en PDF.');
@@ -255,6 +276,8 @@ export default function HistoryView({
         Fecha: new Date(w.date).toLocaleString(),
         Premio: w.prize.name,
         Participante: getParticipantName(rawP),
+        WhatsApp_Enviado: w.whatsappSent ? 'Sí' : 'No',
+        Premio_Reclamado: w.claimed ? 'Sí' : 'Pendiente',
       };
       
       tableColumns.filter(c => c !== 'Participante').forEach(col => {
@@ -286,6 +309,7 @@ export default function HistoryView({
         tenantName,
         sessionName,
         prizeImageUrl: winner.prize?.imageUrl || matchedPrize?.imageUrl || null,
+        prizeClaimDeadline: claimDeadline,
         getUnencryptedParticipant,
       });
       success('Certificado corporativo descargado en PDF.');
@@ -294,17 +318,29 @@ export default function HistoryView({
     }
   };
 
-  const openWhatsAppModal = async (winner: WinnerRecord) => {
+  const handleToggleWinnerFlag = async (
+    winnerIndex: number,
+    patch: { whatsappSent?: boolean; claimed?: boolean }
+  ) => {
+    if (!canUpdateStatus || !effectiveSessionId || !onUpdateWinnerStatus) return;
+    await onUpdateWinnerStatus(effectiveSessionId, winnerIndex, patch);
+  };
+
+  const openWhatsAppModal = async (winner: WinnerRecord, winnerIndex: number) => {
     const rawP = getUnencryptedParticipant(winner);
     const winnerName = getParticipantName(rawP) || 'Participante';
     const detectedPhone = extractWinnerPhone(rawP);
     const companyText = tenantName ? ` de *${tenantName}*` : '';
     const eventText = sessionName ? ` (${sessionName})` : '';
+    const deadlineLine = formattedClaimDeadline
+      ? `\n\n📅 Recuerda que tienes plazo hasta el *${formattedClaimDeadline}* para recoger tu premio.`
+      : '';
 
     setWhatsAppWinner(winner);
+    setWhatsAppWinnerIndex(winnerIndex);
     setWaPhone(detectedPhone);
     setWaMessage(
-      `🎉 ¡Muchas felicidades *${winnerName}*!\n\nHas resultado ganador(a) del premio *${winner.prize.name}* en el sorteo${companyText}${eventText}.\n\nTe compartimos tu certificado oficial de ganador. 🏆✨`
+      `🎉 ¡Muchas felicidades *${winnerName}*!\n\nHas resultado ganador(a) del premio *${winner.prize.name}* en el sorteo${companyText}${eventText}.\n\nTe compartimos tu certificado oficial de ganador. 🏆✨${deadlineLine}`
     );
     setWaPreviewUrl(null);
     setWaImageBlob(null);
@@ -320,6 +356,7 @@ export default function HistoryView({
         tenantName,
         sessionName,
         prizeImageUrl: winner.prize?.imageUrl || matchedPrize?.imageUrl || null,
+        prizeClaimDeadline: claimDeadline,
         getUnencryptedParticipant,
       });
       setWaPreviewUrl(img.dataUrl);
@@ -357,7 +394,7 @@ export default function HistoryView({
     info('Tu navegador no permitió copiar directo; se descargó la imagen PNG para adjuntarla.');
   };
 
-  // Paso 2: Abrir chat directo de WhatsApp con esa persona
+  // Paso 2: Abrir chat directo de WhatsApp con esa persona y marcar como enviado
   const handleOpenWinnerWhatsApp = () => {
     const digits = waPhone.replace(/\D/g, '');
     const normalizedPhone = digits.length === 9 && digits.startsWith('9') ? `51${digits}` : digits;
@@ -367,6 +404,10 @@ export default function HistoryView({
       : `https://wa.me/?text=${encodedText}`;
     window.open(url, '_blank', 'noopener,noreferrer');
     setHasOpenedWaChat(true);
+
+    if (whatsAppWinnerIndex !== null && !whatsAppWinner?.whatsappSent) {
+      handleToggleWinnerFlag(whatsAppWinnerIndex, { whatsappSent: true });
+    }
   };
 
   const selectedWinner = selectedWinnerIndex !== null ? winners[selectedWinnerIndex] : null;
@@ -484,6 +525,62 @@ export default function HistoryView({
                 );
               })}
             </select>
+          )}
+        </div>
+      )}
+
+      {/* Prize Claim Deadline Bar (editable by Admin, visible in Acta & Certificates in fine print) */}
+      {(canEditDeadline || formattedClaimDeadline) && (
+        <div className="clay-card-sm p-3 sm:p-3.5 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border border-amber-200/80 bg-amber-50/40">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+              <i className="fa-solid fa-calendar-check text-sm" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-900">
+                Fecha límite para recoger el premio
+              </p>
+              <p className="text-xs text-amber-800/90 break-words">
+                {formattedClaimDeadline ? (
+                  <>
+                    Plazo vigente: <strong className="text-amber-950">hasta el {formattedClaimDeadline}</strong>{' '}
+                    <span className="text-[11px] opacity-80">(aparece en letras pequeñas en el Acta y Certificados)</span>
+                  </>
+                ) : (
+                  'Sin fecha límite configurada. Define una fecha para incluirla en el Acta y Certificados.'
+                )}
+              </p>
+            </div>
+          </div>
+
+          {canEditDeadline && effectiveSessionId && onUpdateClaimDeadline && (
+            <div className="flex items-center gap-1.5 shrink-0">
+              <input
+                type="date"
+                aria-label="Fecha límite para recoger el premio"
+                value={claimDeadline}
+                onChange={(e) => {
+                  onUpdateClaimDeadline(effectiveSessionId, e.target.value);
+                  if (e.target.value) {
+                    success('Fecha límite de recojo actualizada.');
+                  }
+                }}
+                className="clay-input px-3 py-1.5 bg-white text-xs sm:text-sm font-bold text-[var(--text-main)] cursor-pointer"
+              />
+              {claimDeadline && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onUpdateClaimDeadline(effectiveSessionId, '');
+                    info('Fecha límite eliminada.');
+                  }}
+                  className="p-2 rounded-xl border border-amber-200 bg-white hover:bg-amber-100 text-amber-800 cursor-pointer"
+                  title="Quitar fecha límite"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -638,9 +735,9 @@ export default function HistoryView({
                         {canShare && (
                           <button
                             type="button"
-                            onClick={() => openWhatsAppModal(w)}
+                            onClick={() => openWhatsAppModal(w, originalIndex)}
                             className="min-h-8 px-2.5 rounded-lg bg-[#25D366]/15 hover:bg-[#25D366]/25 text-[#128C7E] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                            title="Enviar certificado por WhatsApp (Imagen o PDF)"
+                            title="Enviar certificado por WhatsApp (2 pasos)"
                           >
                             <i className="fa-brands fa-whatsapp text-sm text-[#25D366]" aria-hidden="true" />
                             <span>WhatsApp</span>
@@ -668,6 +765,54 @@ export default function HistoryView({
                           </button>
                         )}
                       </div>
+                    </div>
+
+                    {/* Interactive Status Pills: WhatsApp Sent & Prize Claimed */}
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <button
+                        type="button"
+                        disabled={!canUpdateStatus}
+                        onClick={() =>
+                          handleToggleWinnerFlag(originalIndex, { whatsappSent: !w.whatsappSent })
+                        }
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 transition-colors ${
+                          w.whatsappSent
+                            ? 'bg-[#25D366]/15 text-[#128C7E] border border-[#25D366]/35'
+                            : 'bg-slate-100 text-slate-500 border border-slate-200'
+                        } ${canUpdateStatus ? 'cursor-pointer hover:opacity-85' : 'cursor-default'}`}
+                        title={
+                          w.whatsappSent
+                            ? 'Enviado a WhatsApp (clic para desmarcar)'
+                            : 'Aún no enviado por WhatsApp (clic para marcar)'
+                        }
+                      >
+                        <i className="fa-brands fa-whatsapp text-xs" aria-hidden="true" />
+                        <span>{w.whatsappSent ? 'Enviado WA' : 'Sin enviar'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={!canUpdateStatus}
+                        onClick={() =>
+                          handleToggleWinnerFlag(originalIndex, { claimed: !w.claimed })
+                        }
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 transition-colors ${
+                          w.claimed
+                            ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                            : 'bg-amber-50 text-amber-800 border border-amber-200'
+                        } ${canUpdateStatus ? 'cursor-pointer hover:opacity-85' : 'cursor-default'}`}
+                        title={
+                          w.claimed
+                            ? 'Premio reclamado/entregado (clic para cambiar a pendiente)'
+                            : 'Premio pendiente de reclamo (clic para marcar como reclamado)'
+                        }
+                      >
+                        <i
+                          className={`fa-solid ${w.claimed ? 'fa-circle-check text-emerald-600' : 'fa-hourglass-half text-amber-600'} text-[11px]`}
+                          aria-hidden="true"
+                        />
+                        <span>{w.claimed ? 'Reclamado' : 'Pendiente'}</span>
+                      </button>
                     </div>
 
                     {extraCols.length > 0 && (
@@ -707,6 +852,7 @@ export default function HistoryView({
                   {tableColumns.map(col => (
                     <th key={col} className="py-3.5 px-4 lg:px-6 font-semibold border-b border-gray-100">{col}</th>
                   ))}
+                  <th className="py-3.5 px-4 lg:px-6 font-semibold border-b border-gray-100 text-center">Estado</th>
                   <th className="py-3.5 px-4 lg:px-6 font-semibold border-b border-gray-100 text-right">Hora</th>
                   <th className="py-3.5 px-4 lg:px-6 font-semibold border-b border-gray-100 text-center">Acciones</th>
                 </tr>
@@ -714,7 +860,7 @@ export default function HistoryView({
               <tbody className="divide-y divide-gray-100">
                 {paginatedWinners.length === 0 ? (
                   <tr>
-                    <td colSpan={tableColumns.length + 4} className="py-12 text-center text-gray-500">
+                    <td colSpan={tableColumns.length + 5} className="py-12 text-center text-gray-500">
                       No se encontraron ganadores que coincidan con "{searchQuery}".
                     </td>
                   </tr>
@@ -748,6 +894,54 @@ export default function HistoryView({
                             </td>
                           );
                         })}
+                        <td className="py-3.5 px-4 lg:px-6 text-center">
+                          <div className="inline-flex flex-wrap items-center justify-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={!canUpdateStatus}
+                              onClick={() =>
+                                handleToggleWinnerFlag(originalIndex, { whatsappSent: !w.whatsappSent })
+                              }
+                              className={`px-2 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                                w.whatsappSent
+                                  ? 'bg-[#25D366]/15 text-[#128C7E] border border-[#25D366]/35'
+                                  : 'bg-slate-100 text-slate-500 border border-slate-200'
+                              } ${canUpdateStatus ? 'cursor-pointer hover:opacity-85' : 'cursor-default'}`}
+                              title={
+                                w.whatsappSent
+                                  ? 'Certificado enviado por WhatsApp (clic para desmarcar)'
+                                  : 'Sin enviar por WhatsApp (clic para marcar como enviado)'
+                              }
+                            >
+                              <i className="fa-brands fa-whatsapp text-xs" aria-hidden="true" />
+                              <span>{w.whatsappSent ? 'Enviado' : 'No enviado'}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={!canUpdateStatus}
+                              onClick={() =>
+                                handleToggleWinnerFlag(originalIndex, { claimed: !w.claimed })
+                              }
+                              className={`px-2 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                                w.claimed
+                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                  : 'bg-amber-50 text-amber-800 border border-amber-200'
+                              } ${canUpdateStatus ? 'cursor-pointer hover:opacity-85' : 'cursor-default'}`}
+                              title={
+                                w.claimed
+                                  ? 'Premio reclamado (clic para marcar pendiente)'
+                                  : 'Premio pendiente de reclamo (clic para marcar reclamado)'
+                              }
+                            >
+                              <i
+                                className={`fa-solid ${w.claimed ? 'fa-circle-check text-emerald-600' : 'fa-hourglass-half text-amber-600'} text-[11px]`}
+                                aria-hidden="true"
+                              />
+                              <span>{w.claimed ? 'Reclamado' : 'Pendiente'}</span>
+                            </button>
+                          </div>
+                        </td>
                         <td className="py-3.5 px-4 lg:px-6 font-mono text-xs text-gray-400 text-right whitespace-nowrap">
                           {new Date(w.date).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })}
                         </td>
@@ -756,9 +950,9 @@ export default function HistoryView({
                             {canShare && (
                               <button
                                 type="button"
-                                onClick={() => openWhatsAppModal(w)}
+                                onClick={() => openWhatsAppModal(w, originalIndex)}
                                 className="px-2.5 py-1.5 rounded-lg bg-[#25D366]/15 hover:bg-[#25D366]/25 text-[#128C7E] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                                title="Enviar certificado por WhatsApp (Imagen PNG o PDF)"
+                                title="Enviar certificado por WhatsApp (2 pasos)"
                               >
                                 <i className="fa-brands fa-whatsapp text-sm text-[#25D366]" aria-hidden="true" />
                                 <span className="hidden xl:inline">WhatsApp</span>

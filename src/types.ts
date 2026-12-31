@@ -17,6 +17,7 @@ export interface RaffleConfig {
   allowOperatorEmission?: boolean;
   sessionLogoUrl?: string | null;
   sessionDescription?: string;
+  prizeClaimDeadline?: string;
 }
 
 export interface Customization {
@@ -34,6 +35,10 @@ export interface WinnerRecord {
   seedUsed: string;
   attempt: number;
   prize: Prize;
+  whatsappSent?: boolean;
+  whatsappSentAt?: string | null;
+  claimed?: boolean;
+  claimedAt?: string | null;
 }
 
 export interface RaffleSession {

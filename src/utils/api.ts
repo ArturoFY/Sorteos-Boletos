@@ -110,6 +110,20 @@ export async function syncSessionTicketsApi(
   );
 }
 
+export async function updateWinnerStatusApi(
+  sessionId: string,
+  winnerIndex: number,
+  payload: { whatsappSent?: boolean; claimed?: boolean }
+): Promise<{ winner: any; winners: any[] }> {
+  return apiFetch(
+    `/api/sessions/${encodeURIComponent(sessionId)}/winners/${winnerIndex}/status`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
 // --- Atomic Relational Tickets API ---
 export async function emitTicketApi(
   sessionId: string,

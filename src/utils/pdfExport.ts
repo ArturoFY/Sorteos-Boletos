@@ -118,12 +118,33 @@ function formatSpanishDateShort(dateInput: string | Date): string {
   });
 }
 
+export function formatClaimDeadlineSpanish(deadline?: string): string {
+  if (!deadline || !deadline.trim()) return '';
+  const trimmed = deadline.trim();
+  const match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (match) {
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const localDate = new Date(year, month - 1, day);
+    if (!Number.isNaN(localDate.getTime())) {
+      return localDate.toLocaleDateString('es-PE', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+    }
+  }
+  return trimmed;
+}
+
 export interface CorporateMinutesOptions {
   winners: WinnerRecord[];
   customization: Customization;
   tenantName?: string;
   sessionName?: string;
   tableColumns: string[];
+  prizeClaimDeadline?: string;
   getUnencryptedParticipant: (winner: WinnerRecord) => Participant;
 }
 
@@ -137,6 +158,7 @@ export async function generateCorporateMinutesPdf({
   tenantName,
   sessionName,
   tableColumns,
+  prizeClaimDeadline,
   getUnencryptedParticipant,
 }: CorporateMinutesOptions): Promise<void> {
   const doc = new jsPDF({
@@ -325,6 +347,8 @@ export async function generateCorporateMinutesPdf({
     finalY = 24;
   }
 
+  const formattedDeadline = formatClaimDeadlineSpanish(prizeClaimDeadline);
+
   // Soft confirmation box
   const confirmY = finalY + 9;
   doc.setFillColor(primarySoft[0], primarySoft[1], primarySoft[2]);
@@ -341,8 +365,20 @@ export async function generateCorporateMinutesPdf({
     confirmY + 7.8
   );
 
+  // Fine-print prize claim deadline note
+  let afterConfirmOffset = 33;
+  if (formattedDeadline) {
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(7.2);
+    doc.setTextColor(mutedInk[0], mutedInk[1], mutedInk[2]);
+    const deadlineNote = `* Plazo de recojo: Los ganadores tienen fecha límite hasta el ${formattedDeadline} para reclamar y recoger su premio. Pasado dicho plazo, el premio quedará sujeto a las disposiciones de la organización.`;
+    const deadlineLines = doc.splitTextToSize(deadlineNote, pageW - marginX * 2);
+    doc.text(deadlineLines, marginX + 1, confirmY + 18.2);
+    afterConfirmOffset = 33 + Math.max(4, deadlineLines.length * 3.4);
+  }
+
   // Dual corporate signature lines
-  const sigY = confirmY + 33;
+  const sigY = confirmY + afterConfirmOffset;
   const sigLineW = 66;
   const leftSigCenter = marginX + 38;
   const rightSigCenter = pageW - marginX - 38;
@@ -389,6 +425,7 @@ export interface CorporateCertificateOptions {
   tenantName?: string;
   sessionName?: string;
   prizeImageUrl?: string | null;
+  prizeClaimDeadline?: string;
   getUnencryptedParticipant: (winner: WinnerRecord) => Participant;
 }
 
@@ -403,6 +440,7 @@ async function buildCorporateCertificatePdfDoc({
   tenantName,
   sessionName,
   prizeImageUrl,
+  prizeClaimDeadline,
   getUnencryptedParticipant,
 }: CorporateCertificateOptions): Promise<{ doc: jsPDF; fileName: string }> {
   const doc = new jsPDF({
@@ -611,6 +649,19 @@ async function buildCorporateCertificatePdfDoc({
   doc.setTextColor(mutedInk[0], mutedInk[1], mutedInk[2]);
   doc.text('Firma y Sello Oficial', rightAnchorX, footerLineY + 10.8, { align: 'center' });
 
+  const formattedDeadline = formatClaimDeadlineSpanish(prizeClaimDeadline);
+  if (formattedDeadline) {
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(7.2);
+    doc.setTextColor(mutedInk[0], mutedInk[1], mutedInk[2]);
+    doc.text(
+      `* Plazo límite para recoger el premio: hasta el ${formattedDeadline}.`,
+      centerX,
+      pageH - 20.5,
+      { align: 'center' }
+    );
+  }
+
   const safeWinnerSlug = winnerName
     .toLowerCase()
     .normalize('NFD')
@@ -693,6 +744,7 @@ export async function generateCorporateCertificateImage({
   tenantName,
   sessionName,
   prizeImageUrl,
+  prizeClaimDeadline,
   getUnencryptedParticipant,
 }: CorporateCertificateOptions): Promise<{ dataUrl: string; blob: Blob; fileName: string }> {
   const W = 1754;
@@ -919,6 +971,17 @@ export async function generateCorporateCertificateImage({
   ctx.font = `500 22px ${fontStack}`;
   ctx.fillStyle = rgbStr(mutedInk);
   ctx.fillText('Firma y Sello Oficial', rightX, footerY + 76);
+
+  const formattedDeadline = formatClaimDeadlineSpanish(prizeClaimDeadline);
+  if (formattedDeadline) {
+    ctx.font = `italic 500 21px ${fontStack}`;
+    ctx.fillStyle = rgbStr(mutedInk);
+    ctx.fillText(
+      `* Plazo límite para recoger el premio: hasta el ${formattedDeadline}.`,
+      cx,
+      H - pad2 - 34
+    );
+  }
 
   const dataUrl = canvas.toDataURL('image/png');
   const blob: Blob = await new Promise((resolve, reject) => {

@@ -754,6 +754,65 @@ export function createApiRouter(): Router {
     res.json({ session: rowToSession(updated, req.authUser) });
   });
 
+  router.patch('/sessions/:id/winners/:winnerIndex/status', requireAuth, (req: AuthenticatedRequest, res) => {
+    const tenantId = req.tenantId!;
+    const id = req.params.id;
+    const winnerIndex = Number(req.params.winnerIndex);
+
+    if (!Number.isInteger(winnerIndex) || winnerIndex < 0) {
+      res.status(400).json({ error: 'Índice de ganador inválido.' });
+      return;
+    }
+
+    if (req.authUser?.role === 'operator') {
+      const perms = req.authUser.permissions;
+      const allowedIds = perms?.allowedWinnerSessionIds || [];
+      const canAccessSession =
+        allowedIds.length > 0 ? allowedIds.includes(id) : Boolean(perms?.tabs?.history);
+      const canUpdateStatus = Boolean(perms?.actions?.share || perms?.actions?.edit);
+      if (!canAccessSession || !canUpdateStatus) {
+        res.status(403).json({ error: 'No tienes permiso para actualizar el estado de este ganador.' });
+        return;
+      }
+    }
+
+    const existing = db
+      .prepare('SELECT * FROM raffle_sessions WHERE id = ? AND tenant_id = ?')
+      .get(id, tenantId) as unknown as RaffleSessionRow | undefined;
+
+    if (!existing) {
+      res.status(404).json({ error: 'Sesión no encontrada.' });
+      return;
+    }
+
+    const winners = safeParseJson<any[]>(existing.winners_json, []);
+    if (winnerIndex >= winners.length) {
+      res.status(404).json({ error: 'Ganador no encontrado.' });
+      return;
+    }
+
+    const body = req.body || {};
+    const now = new Date().toISOString();
+    const target = { ...winners[winnerIndex] };
+
+    if (typeof body.whatsappSent === 'boolean') {
+      target.whatsappSent = body.whatsappSent;
+      target.whatsappSentAt = body.whatsappSent ? now : null;
+    }
+    if (typeof body.claimed === 'boolean') {
+      target.claimed = body.claimed;
+      target.claimedAt = body.claimed ? now : null;
+    }
+
+    winners[winnerIndex] = target;
+
+    db.prepare(
+      'UPDATE raffle_sessions SET winners_json = ?, updated_at = ? WHERE id = ? AND tenant_id = ?'
+    ).run(JSON.stringify(winners), now, id, tenantId);
+
+    res.json({ winner: target, winners });
+  });
+
   // Reconcile and fetch latest tickets + participants for a session (keeps multi-seller dashboards in sync)
   router.post('/sessions/:id/sync-tickets', requireAuth, requireRole('superadmin', 'admin'), (req: AuthenticatedRequest, res) => {
     const tenantId = req.tenantId!;

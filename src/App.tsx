@@ -23,6 +23,7 @@ import {
   saveCustomizationApi,
   syncSessionTicketsApi,
   updateSessionApi,
+  updateWinnerStatusApi,
 } from './utils/api';
 import { getOrCreateRoomCode, regenerateRoomCode, ScreenSyncHost } from './utils/screenSync';
 import { NotificationProvider, useNotification } from './context/NotificationContext';
@@ -833,6 +834,68 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
     }
   };
 
+  const handleUpdateWinnerStatus = useCallback(
+    async (
+      sessionId: string,
+      winnerIndex: number,
+      patch: { whatsappSent?: boolean; claimed?: boolean }
+    ) => {
+      try {
+        const { winners: updatedWinners } = await updateWinnerStatusApi(
+          sessionId,
+          winnerIndex,
+          patch
+        );
+        if (sessionId === activeSessionId) {
+          skipNextSessionSyncRef.current = true;
+          setWinners(updatedWinners);
+        }
+        setSessions((prev) =>
+          prev.map((s) => (s.id === sessionId ? { ...s, winners: updatedWinners } : s))
+        );
+        setWinnerSessions((prev) =>
+          prev.map((s) => (s.id === sessionId ? { ...s, winners: updatedWinners } : s))
+        );
+      } catch (err: any) {
+        error(err?.message || 'No se pudo actualizar el estado del ganador.');
+      }
+    },
+    [activeSessionId, error]
+  );
+
+  const handleUpdateClaimDeadline = useCallback(
+    async (sessionId: string, deadline: string) => {
+      const target =
+        sessions.find((s) => s.id === sessionId) ||
+        winnerSessions.find((s) => s.id === sessionId);
+      const baseConfig =
+        sessionId === activeSessionId
+          ? config
+          : target?.config || createDefaultRaffleConfig();
+      const nextConfig: RaffleConfig = {
+        ...baseConfig,
+        prizeClaimDeadline: deadline.trim() || undefined,
+      };
+
+      if (sessionId === activeSessionId) {
+        setConfig(nextConfig);
+      }
+      setSessions((prev) =>
+        prev.map((s) => (s.id === sessionId ? { ...s, config: nextConfig } : s))
+      );
+      setWinnerSessions((prev) =>
+        prev.map((s) => (s.id === sessionId ? { ...s, config: nextConfig } : s))
+      );
+
+      try {
+        await updateSessionApi(sessionId, { config: nextConfig });
+      } catch (err: any) {
+        error(err?.message || 'No se pudo guardar la fecha límite de recojo.');
+      }
+    },
+    [sessions, winnerSessions, activeSessionId, config, error]
+  );
+
   const handleRequestSettings = () => {
     if (userRole === 'operator') return;
     setIsSettingsModalOpen(true);
@@ -1131,8 +1194,16 @@ function MainAppContent({ customization, setCustomization }: MainAppContentProps
                 canShare={userPermissions.actions.share}
                 canExport={userPermissions.actions.export}
                 canDelete={userPermissions.actions.delete}
+                canEditDeadline={userRole !== 'operator'}
+                canUpdateStatus={
+                  userRole !== 'operator' ||
+                  userPermissions.actions.share ||
+                  userPermissions.actions.edit
+                }
                 winnerSessions={userRole === 'operator' ? winnerSessions : sessions}
                 activeSessionId={activeSessionId}
+                onUpdateWinnerStatus={handleUpdateWinnerStatus}
+                onUpdateClaimDeadline={handleUpdateClaimDeadline}
               />
             )}
 
